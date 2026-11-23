@@ -9,13 +9,12 @@
     <script src="knihy.js" defer></script>
 </head>
 <body>
-    <header class="topbar">
-        <div class="container brand">
-            <svg width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true">
-                <path d="M4 5h5a5 5 0 0 1 5 5v13a5 5 0 0 0-5-3H4V5Zm20 0h-5a5 5 0 0 0-5 5v13a5 5 0 0 1 5-3h5V5Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
-            </svg>
-            Knižnica
-        </div>
+    <header class="topbar" id="topbar">
+        <nav class="container fallback-nav" aria-label="Hlavná navigácia">
+            <a href="/knihy.html">Knižnica</a>
+            <a href="/pouzivatelia.html">Používatelia</a>
+            <a href="/prihlasenie.html">Prihlásenie</a>
+        </nav>
     </header>
 
     <main class="container">
@@ -53,8 +52,8 @@
                 <div>
                     <label for="smerSelect">Poradie</label>
                     <select id="smerSelect">
-                        <option value="ASC">Vzostupne (ASC)</option>
-                        <option value="DESC">Zostupne (DESC)</option>
+                        <option value="ASC">Vzostupne</option>
+                        <option value="DESC">Zostupne</option>
                     </select>
                 </div>
                 <button id="resetFilterBtn" type="button">Zrušiť filter</button>

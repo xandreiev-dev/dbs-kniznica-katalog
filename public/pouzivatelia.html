@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Používatelia | Knižnica</title>
+    <link rel="stylesheet" href="/style.css">
+    <script src="/app.js" defer></script>
+    <script src="/pouzivatelia.js" defer></script>
+</head>
+<body>
+    <header class="topbar" id="topbar">
+        <nav class="container fallback-nav" aria-label="Hlavná navigácia">
+            <a href="/knihy.html">Knižnica</a>
+            <a href="/pouzivatelia.html">Používatelia</a>
+            <a href="/prihlasenie.html">Prihlásenie</a>
+        </nav>
+    </header>
+    <main class="container">
+        <header class="page-heading">
+            <div>
+                <h1>Správa používateľov</h1>
+                <p>Zaregistrujte používateľa alebo spravujte existujúce záznamy.</p>
+            </div>
+        </header>
+        <div class="users-layout">
+            <section class="form-panel" aria-labelledby="registration-heading">
+                <h2 id="registration-heading">Nový používateľ</h2>
+                <form id="registraciaForm" class="stack-form">
+                    <label for="meno">Meno a priezvisko
+                        <input id="meno" name="meno" maxlength="100" autocomplete="name" required>
+                    </label>
+                    <label for="email">E-mail
+                        <input id="email" name="email" type="email" maxlength="150" autocomplete="email" required>
+                    </label>
+                    <label for="heslo">Heslo
+                        <input id="heslo" name="heslo" type="password" minlength="6" maxlength="72" autocomplete="new-password" aria-describedby="password-hint" required>
+                    </label>
+                    <p id="password-hint" class="hint">Aspoň 6 znakov. Pri diakritike môže byť limit 72 bajtov kratší než 72 znakov.</p>
+                    <button class="primary" type="submit">Registrovať používateľa</button>
+                    <p id="sprava" class="form-message" role="status" aria-atomic="true"></p>
+                </form>
+            </section>
+            <section class="catalog" aria-labelledby="users-heading">
+                <div class="toolbar">
+                    <div>
+                        <h2 id="users-heading">Zaregistrovaní používatelia</h2>
+                        <p id="users-count" class="hint"></p>
+                    </div>
+                </div>
+                <div class="table-wrap" role="region" aria-label="Zoznam používateľov" tabindex="0">
+                    <table class="users-table" role="table">
+                        <thead role="rowgroup"><tr role="row">
+                            <th scope="col" role="columnheader">ID</th><th scope="col" role="columnheader">Meno</th>
+                            <th scope="col" role="columnheader">E-mail</th><th scope="col" role="columnheader">Akcia</th>
+                        </tr></thead>
+                        <tbody id="zoznamPouzivatelov" role="rowgroup"></tbody>
+                    </table>
+                </div>
+                <div class="catalog-status">
+                    <p id="users-status" role="status" aria-atomic="true">Načítavam používateľov…</p>
+                    <button id="users-retry" type="button" hidden>Načítať znova</button>
+                </div>
+            </section>
+        </div>
+    </main>
+    <dialog id="delete-dialog" aria-labelledby="delete-heading" aria-describedby="delete-description">
+        <form id="delete-form">
+            <h2 id="delete-heading">Vymazať používateľa?</h2>
+            <p id="delete-description"></p>
+            <p class="error" id="delete-error" role="alert"></p>
+            <div class="actions">
+                <button type="button" id="cancel-delete">Zrušiť</button>
+                <button type="submit" class="danger">Vymazať používateľa</button>
+            </div>
+        </form>
+    </dialog>
+</body>
+</html>

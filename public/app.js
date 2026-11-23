@@ -7,10 +7,51 @@ async function requestCatalog(url, method = 'GET', data, signal) {
         options.body = JSON.stringify(data);
     }
     const response = await fetch(url, options);
+    const result = response.headers.get('Content-Type')?.includes('application/json')
+        ? await response.json() : await response.text();
     if (!response.ok) {
-        throw new Error((await response.text()) || 'Požiadavka zlyhala.');
+        throw new Error(typeof result === 'string' ? result || 'Požiadavka zlyhala.' : result.sprava || 'Požiadavka zlyhala.');
     }
-    return response.headers.get('Content-Type')?.includes('application/json')
-        ? response.json()
-        : response.text();
+    return result;
 }
+
+function getCurrentUser() {
+    try {
+        const user = JSON.parse(sessionStorage.getItem('prihlasenyPouzivatel'));
+        if (Number.isInteger(user?.id) && typeof user.meno === 'string' && typeof user.email === 'string') return user;
+        sessionStorage.removeItem('prihlasenyPouzivatel');
+    } catch {
+        // Storage can be unavailable in private or restricted browser contexts.
+    }
+    return null;
+}
+
+function renderLoginStatus() {
+    const user = getCurrentUser();
+    const label = document.querySelector('#session-user');
+    if (label) {
+        label.hidden = !user;
+        label.textContent = user ? `Prihlásený: ${user.meno}` : '';
+    }
+}
+
+async function loadTopbar() {
+    const header = document.querySelector('#topbar');
+    if (!header) return;
+    try {
+        const response = await fetch('/topbar.html');
+        if (!response.ok) throw new Error('Navigácia sa nenačítala.');
+        const template = document.createElement('template');
+        template.innerHTML = await response.text();
+        header.replaceChildren(template.content);
+        const currentPath = location.pathname === '/' ? '/knihy.html' : location.pathname;
+        for (const link of header.querySelectorAll('nav a')) {
+            if (link.pathname === currentPath) link.setAttribute('aria-current', 'page');
+        }
+        renderLoginStatus();
+    } catch {
+        // Keep the fallback links when the shared navigation cannot be fetched.
+    }
+}
+
+loadTopbar();
