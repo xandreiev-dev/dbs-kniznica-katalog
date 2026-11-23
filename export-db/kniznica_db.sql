@@ -66,8 +66,8 @@ CREATE TABLE `pouzivatelia` (
 
 /*!40000 ALTER TABLE `pouzivatelia` DISABLE KEYS */;
 INSERT INTO `pouzivatelia` VALUES
-(1,'Adam Ukážka','adam.ukazka@example.com','$2b$10$HSgylDVJ.l.JhpYy5h6Rve14ztnOezfRDy.onriuziWsQwiUuB0Me','2026-11-23 09:18:57'),
-(2,'Nina Ukážka','nina.ukazka@example.com','$2b$10$S6puHdH17IIdXaJj9I4BpeLMDqNW4KikLPaX3FNVttIZQ2m6ZNlaS','2026-11-23 09:18:57');
+(1,'Adam Kovac','adam.kovac@example.com','$2b$10$HSgylDVJ.l.JhpYy5h6Rve14ztnOezfRDy.onriuziWsQwiUuB0Me','2026-11-23 09:18:57'),
+(2,'Nina Horvathova','nina.horvathova@example.com','$2b$10$S6puHdH17IIdXaJj9I4BpeLMDqNW4KikLPaX3FNVttIZQ2m6ZNlaS','2026-11-23 09:18:57');
 /*!40000 ALTER TABLE `pouzivatelia` ENABLE KEYS */;
 /*!40103 SET TIME_ZONE=@OLD_TIME_ZONE */;
 

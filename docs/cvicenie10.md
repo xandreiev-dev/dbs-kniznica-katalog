@@ -1,44 +1,47 @@
-# Cvičenie 10 — úlohy a overenie
+# Cvicenie 10 — ulohy a overenie
 
-## Splnené časti
+## Splnene casti
 
-| Požiadavka | Implementácia |
+| Poziadavka | Implementacia |
 | --- | --- |
-| SQL `WHERE … LIKE`, `ORDER BY` | `server.js`: GET `/api/knihy?hladat=…&zoradit=…&smer=…`, whitelist piatich stĺpcov a parametre pre hľadaný text |
-| Ovládanie filtra, poradia a resetu | `public/knihy.html`, `public/knihy.js`; po úprave ceny zostanú nastavenia zachované |
-| Tabuľka používateľov | `migrations/010-pouzivatelia.sql`, úplný export v `export-db/kniznica_db.sql` |
-| Bcrypt s cost factor 10 | `server.js`, balík `bcryptjs`; na serveri sa používa `hash()` a `compare()` |
-| Zoznam, registrácia, mazanie | GET/POST `/api/pouzivatelia`, DELETE `/api/pouzivatelia/:id`; zoznam neobsahuje heslá ani hashe |
-| Prihlásenie | POST `/api/prihlasenie`; verejný profil v úspešnej odpovedi, rovnaká správa 401 pri nesprávnych údajoch |
-| Stránka používateľov | `public/pouzivatelia.html`, `public/pouzivatelia.js`; potvrdenie pred vymazaním |
-| Prihlasovací formulár a odhlásenie | `public/prihlasenie.html`, `public/prihlasenie.js`; kľúč `prihlasenyPouzivatel` v `sessionStorage` |
-| Spoločná navigácia a bonus | `public/topbar.html`, `public/app.js`; meno prihláseného používateľa aj v katalógu |
+| SQL `WHERE … LIKE`, `ORDER BY` | `server.js`: GET `/api/knihy?hladat=…&zoradit=…&smer=…`, whitelist piatich stlpcov a parametre pre hladany text |
+| Ovladanie filtra, poradia a resetu | `public/knihy.html`, `public/knihy.js`; po uprave ceny zostanu nastavenia zachovane |
+| Samostatna zmena ceny z predchadzajuceho cvicenia | `server.js`: PATCH `/api/knihy/:id/cena`; `public/knihy.html`: pole `id="cena"`; `public/knihy.js`: tlacidlo Zmenit cenu, nacitanie `#cena` a odoslanie `{ cena }` |
+| Cena v tabulke a uprava knihy | `public/knihy.js`: vykreslenie `kniha.cena` do piatej bunky; tlacidlo Upravit otvara formular, ktory odosiela PUT `/api/knihy/:id` |
+| Tabulka pouzivatelov | `migrations/010-pouzivatelia.sql`, uplny export v `export-db/kniznica_db.sql` |
+| Bcrypt s cost factor 10 | `server.js`, balik `bcryptjs`; na serveri sa pouziva `hash()` a `compare()` |
+| Zoznam, registracia, mazanie | GET/POST `/api/pouzivatelia`, DELETE `/api/pouzivatelia/:id`; zoznam neobsahuje hesla ani hashe |
+| Prihlasenie | POST `/api/prihlasenie`; verejny profil v uspesnej odpovedi, rovnaka sprava 401 pri nespravnych udajoch |
+| Stranka pouzivatelov | `public/pouzivatelia.html`, `public/pouzivatelia.js`; potvrdenie pred vymazanim |
+| Prihlasovaci formular a odhlasenie | `public/prihlasenie.html`, `public/prihlasenie.js`; kluc `prihlasenyPouzivatel` v `sessionStorage` |
+| Spolocna navigacia a bonus | `public/topbar.html`, `public/app.js`; meno prihlaseneho pouzivatela aj v katalogu |
 
-Prihlásenie plní model zo zadania: overenie hesla a stav v danej karte prehliadača. Stav v `sessionStorage` nie je dôkazom oprávnenia na serveri; toto cvičenie nezavádza roly ani serverové relácie.
+Prihlasenie plni model zo zadania: overenie hesla a stav v danej karte prehliadaca. Stav v `sessionStorage` nie je dokazom opravnenia na serveri; toto cvicenie nezavadza roly ani serverove relacie.
 
-## Vykonané kontroly 23. 11. 2026
+## Vykonane kontroly 23. 11. 2026
 
-- Integračné testy `npm test` pre relačnú aj jednoduchú schému kníh: filtre, bezpečné zoradenie, validácia, soli, unikátny e-mail aj pri súbežnej registrácii, prihlásenie, mazanie, 404, 503 a limit pokusov.
-- V Chrome sa otestovala registrácia troch používateľov, zrušenie a potvrdenie mazania tretieho, duplicita e-mailu, chybný a neexistujúci účet, správne prihlásenie a odhlásenie.
-- Pri filtrovaní autora Danylo a cene DESC sa v dočasnej databáze upravila cena knihy Biela noc. Zoznam sa znovu správne zoradil a filter aj smer zostali zachované. Overilo sa aj hromadné zvýšenie cien.
-- Zoznam používateľov zobrazil chybu pri nedostupnom API a tlačidlo opakovania úspešne obnovilo údaje. Text obsahujúci HTML sa vykreslil ako text; počas testu nevznikli JavaScriptové chyby stránky.
-- Všetky tri stránky sa overili pri šírkach 320, 375, 768 a 1280 px bez vodorovného pretečenia stránky.
-- V hlavnej databáze boli cez formulár vytvorení Adam Ukážka, Nina Ukážka a Martin Ukážka. Martin bol vymazaný tlačidlom a potvrdením. Dva zostávajúce účty sú zámerne iba ukážkové adresy `example.com`.
-- V phpMyAdmin, tabuľka `pouzivatelia`, Prehľad so zobrazením úplných textov, sa overili dva rozdielne bcrypt hashe `$2b$10$…` pre rovnaké skúšobné heslo `tajne123`. V databáze sa nenachádza otvorené heslo.
-- Pôvodných päť kníh zostalo po skúšaní nezmenených. Testy úprav cien prebiehali v dočasných databázach.
+- Integracne testy `npm test` pre relacnu aj jednoduchu schemu knih: filtre, bezpecne zoradenie, validacia, soli, unikatny e-mail aj pri subeznej registracii, prihlasenie, mazanie, 404, 503 a limit pokusov.
+- V Chrome sa otestovala registracia troch pouzivatelov, zrusenie a potvrdenie mazania tretieho, duplicita e-mailu, chybny a neexistujuci ucet, spravne prihlasenie a odhlasenie.
+- Pri filtrovani autora Danylo a cene DESC sa v docasnej databaze upravila cena knihy Biela noc. Zoznam sa znovu spravne zoradil a filter aj smer zostali zachovane. Overilo sa aj hromadne zvysenie cien.
+- Zoznam pouzivatelov zobrazil chybu pri nedostupnom API a tlacidlo opakovania uspesne obnovilo udaje. Text obsahujuci HTML sa vykreslil ako text; pocas testu nevznikli JavaScriptove chyby stranky.
+- Vsetky tri stranky sa overili pri sirkach 320, 375, 768 a 1280 px bez vodorovneho pretecenia stranky.
+- Cez formular sa overilo vytvorenie troch uctov a odstranenie jedneho tlacidlom s potvrdenim. V hlavnej databaze zostavaju Adam Kovac a Nina Horvathova s testovacimi adresami `example.com`.
+- V phpMyAdmin, tabulka `pouzivatelia`, Prehlad so zobrazenim uplnych textov, sa overili dva rozdielne bcrypt hashe `$2b$10$…` pre rovnake skusobne heslo `tajne123`. V databaze sa nenachadza otvorene heslo.
+- Povodnych pat knih zostalo po skusani nezmenenych. Testy uprav cien prebiehali v docasnych databazach.
+- Dodatocna kontrola podla pripomienok: samostatny PATCH ceny, pole `#cena`, zobrazenie ceny v tabulke a PUT uprava knihy. Integracne testy overuju aj zachovanie ostatnych udajov pri PATCH, nulovu cenu, opakovane ulozenie rovnakej ceny a chyby 400/404.
 
-Snímky overenia: [katalóg](screenshots/katalog.png), [používatelia](screenshots/pouzivatelia.png), [bcrypt hashe v phpMyAdmin](screenshots/phpmyadmin.png).
+Snimky overenia: [katalog](screenshots/katalog.png), [pouzivatelia](screenshots/pouzivatelia.png), [bcrypt hashe v phpMyAdmin](screenshots/phpmyadmin.png).
 
-## Kontrolné otázky
+## Kontrolne otazky
 
-**Prečo whitelist pri ORDER BY?** Názov stĺpca je súčasť SQL syntaxe, nemožno ho bezpečne dosadiť ako bežnú hodnotu cez `?`. Whitelist dovolí len známe názvy; cudzí SQL fragment sa do dopytu nedostane. Hľadaný text naopak odovzdávame cez parametre.
+**Preco whitelist pri ORDER BY?** Nazov stlpca je sucast SQL syntaxe, nemozno ho bezpecne dosadit ako beznu hodnotu cez `?`. Whitelist dovoli len zname nazvy; cudzi SQL fragment sa do dopytu nedostane. Hladany text naopak odovzdavame cez parametre.
 
-**Šifrovanie a hashovanie:** Šifrovanie možno s kľúčom obrátiť a získať pôvodný text. Pri hashovaní hesla pôvodné heslo neobnovujeme: pomocou bcrypt overujeme zhodu zadanej hodnoty s uloženým hashom.
+**Sifrovanie a hashovanie:** Sifrovanie mozno s klucom obratit a ziskat povodny text. Pri hashovani hesla povodne heslo neobnovujeme: pomocou bcrypt overujeme zhodu zadanej hodnoty s ulozenym hashom.
 
-**Prečo sú hashe rovnakých hesiel rozdielne?** Bcrypt vytvára pri každom `hash()` náhodnú soľ. Soľ aj nastavenie náročnosti sú obsiahnuté vo výslednom hashi; `compare()` ich použije pri overení. Cost factor 10 znamená exponenciálnu náročnosť založenú na hodnote 2¹⁰, nie iba desať jednoduchých iterácií.
+**Preco su hashe rovnakych hesiel rozdielne?** Bcrypt vytvara pri kazdom `hash()` nahodnu sol. Sol aj nastavenie narocnosti su obsiahnute vo vyslednom hashi; `compare()` ich pouzije pri overeni. Cost factor 10 znamena exponencialnu narocnost zalozenu na hodnote 2¹⁰, nie iba desat jednoduchych iteracii.
 
-**Prečo nie SELECT * pri zozname používateľov?** Zoznam potrebuje iba `id`, `meno` a `email`. `SELECT *` by zbytočne prenášal aj citlivý `heslo_hash` do prehliadača.
+**Preco nie SELECT * pri zozname pouzivatelov?** Zoznam potrebuje iba `id`, `meno` a `email`. `SELECT *` by zbytocne prenasal aj citlivy `heslo_hash` do prehliadaca.
 
-**Prečo rovnaká chyba pri zlom hesle a neznámom e-maile?** Odpoveď neprezradí, či daný e-mail patrí registrovanému účtu.
+**Preco rovnaka chyba pri zlom hesle a neznamom e-maile?** Odpoved neprezradi, ci dany e-mail patri registrovanemu uctu.
 
-**Prečo neukladáme node_modules do Gitu?** Závislosti sa dajú obnoviť cez `npm ci` podľa `package-lock.json`. Do Gitu patria deklarácie a uzamknuté verzie, nie tisíce vygenerovaných súborov závislých od prostredia.
+**Preco neukladame node_modules do Gitu?** Zavislosti sa daju obnovit cez `npm ci` podla `package-lock.json`. Do Gitu patria deklaracie a uzamknute verzie, nie tisice vygenerovanych suborov zavislych od prostredia.
