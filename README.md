@@ -45,9 +45,9 @@ Potrebujete **Node.js 24 alebo novsi**, npm a spustenu databazu MySQL/MariaDB. M
 
 ### 1. Import databazy
 
-[export-db/kniznica_db.sql](export-db/kniznica_db.sql) je export skutocnej databazy: **4 autori, 5 knih a 2 testovaci pouzivatelia**, primarne kluce, `AUTO_INCREMENT`, jedinecny e-mail a cudzi kluc. Bol vytvoreny v MariaDB 10.11. Obsahuje iba bcrypt hashe testovacich uctov, ziadne hesla v citatelnom tvare ani ucty databazoveho servera.
+[export-db/kniznica_db.sql](export-db/kniznica_db.sql) je export skutocnej databazy: **11 autorov, 17 knih a 2 testovaci pouzivatelia**, primarne kluce, `AUTO_INCREMENT`, jedinecny e-mail a cudzi kluc. Bol vytvoreny v MariaDB 10.11. Obsahuje iba bcrypt hashe testovacich uctov, ziadne hesla v citatelnom tvare ani ucty databazoveho servera. Ceny knih sluzia na precvicenie aplikacie, nejde o aktualny cennik obchodu.
 
-V phpMyAdmin na uvodnej stranke otvorte **Import**, vyberte tento SQL subor a potvrdte import. Vytvori databazu `kniznica_db` a obe tabulky. Importujte do noveho prostredia, kde tieto tabulky este neexistuju. Existujuce tabulky nemaze ani neprepisuje.
+V phpMyAdmin na uvodnej stranke otvorte **Import**, vyberte tento SQL subor a potvrdte import. Vytvori databazu `kniznica_db` a vsetky tri tabulky. Importujte do noveho prostredia, kde tieto tabulky este neexistuju. Existujuce tabulky nemaze ani neprepisuje.
 
 Alternativa cez MySQL klienta v terminali cmd alebo v shelli Linux/macOS:
 
@@ -145,7 +145,7 @@ Neplatne udaje vracaju `400`, neexistujuca kniha alebo cesta `404`, nejednoznacn
 
 ## Rychla kontrola
 
-1. Otvorte katalog a skontrolujte pat importovanych knih.
+1. Otvorte katalog a skontrolujte 17 importovanych knih.
 2. Vyhladajte knihu a vyhladavanie vymazte.
 3. Pridajte knihu, obnovte stranku a overte, ze zostala ulozena.
 4. Kliknite na **Upravit**, zmente nazov, autora alebo rok a ulozte cez `PUT`. Tlacidlo **Zmenit cenu** otvori samostatny formular `#cena` a ulozi cenu cez `PATCH`; filter aj poradie zostanu zachovane.

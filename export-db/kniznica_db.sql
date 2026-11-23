@@ -19,7 +19,7 @@ CREATE TABLE `autori` (
   `meno` varchar(100) NOT NULL,
   `krajina` varchar(100) DEFAULT NULL,
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=12 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 /*!40000 ALTER TABLE `autori` DISABLE KEYS */;
@@ -27,7 +27,14 @@ INSERT INTO `autori` VALUES
 (1,'Danylo','UA'),
 (2,'Tomas','SK'),
 (3,'Matus','SK'),
-(4,'Stefan',NULL);
+(4,'Stefan',NULL),
+(5,'J. R. R. Tolkien',NULL),
+(6,'Antoine de Saint-Exupery',NULL),
+(7,'J. K. Rowling',NULL),
+(8,'George Orwell',NULL),
+(9,'Ray Bradbury',NULL),
+(10,'Ernest Hemingway',NULL),
+(11,'Arthur Conan Doyle',NULL);
 /*!40000 ALTER TABLE `autori` ENABLE KEYS */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8mb4 */;
@@ -40,7 +47,7 @@ CREATE TABLE `knihy` (
   PRIMARY KEY (`id`),
   KEY `fk_knihy_autori` (`autor_id`),
   CONSTRAINT `fk_knihy_autori` FOREIGN KEY (`autor_id`) REFERENCES `autori` (`id`) ON UPDATE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=6 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=18 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 /*!40000 ALTER TABLE `knihy` DISABLE KEYS */;
@@ -49,7 +56,19 @@ INSERT INTO `knihy` VALUES
 (2,'Lepsi zivot',1,2020,150.00),
 (3,'Konec sveta',3,2008,60.00),
 (4,'Krasny vecer',4,2013,45.00),
-(5,'Biela noc',1,2022,220.00);
+(5,'Biela noc',1,2022,220.00),
+(6,'Hobit',5,1937,12.90),
+(7,'Spolocenstvo prstena',5,1954,16.90),
+(8,'Dve veze',5,1954,16.90),
+(9,'Navrat krala',5,1955,17.90),
+(10,'Maly princ',6,1943,8.90),
+(11,'Harry Potter a kamen mudrcov',7,1997,14.90),
+(12,'Harry Potter a tajomna komnata',7,1998,15.90),
+(13,'1984',8,1949,11.90),
+(14,'Zvieracia farma',8,1945,9.90),
+(15,'Fahrenheit 451',9,1953,12.50),
+(16,'Starec a more',10,1952,10.50),
+(17,'Pes baskervillsky',11,1902,13.50);
 /*!40000 ALTER TABLE `knihy` ENABLE KEYS */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8mb4 */;

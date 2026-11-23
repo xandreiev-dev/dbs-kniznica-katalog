@@ -73,20 +73,22 @@ for (const schema of ['relational', 'flat']) {
             }
             await db.query(`USE \`${database}\``);
             await db.query(fs.readFileSync(path.join(root, 'migrations/010-pouzivatelia.sql'), 'utf8'));
+            const [fixtureBooks] = await db.query('SELECT id FROM knihy ORDER BY id');
+            const expectedBookIds = fixtureBooks.map(book => book.id);
             app = await startServer(database);
             const api = (...args) => request(app.url, ...args);
 
             await t.test('SQL filtering, sorting and untrusted sort names', async () => {
-                assert.equal((await api('/api/knihy')).length, 5);
+                assert.equal((await api('/api/knihy')).length, expectedBookIds.length);
                 const rows = await api('/api/knihy?hladat=Danylo&zoradit=cena&smer=DESC');
                 assert.deepEqual(rows.map(row => row.id), [5, 2, 1]);
                 assert.equal((await api('/api/knihy?hladat=vo%20svete')).length, 1);
                 assert.deepEqual(await api('/api/knihy?hladat=' + encodeURIComponent("' OR 1=1 --")), []);
                 const injected = await api('/api/knihy?zoradit=' + encodeURIComponent('cena; DROP TABLE knihy') + '&smer=evil');
-                assert.deepEqual(injected.map(row => row.id), [1, 2, 3, 4, 5]);
+                assert.deepEqual(injected.map(row => row.id), expectedBookIds);
                 await api('/api/knihy?hladat=a&hladat=b', 'GET', undefined, 400);
                 for (const column of ['id', 'nazov', 'autor', 'rok', 'cena']) {
-                    assert.equal((await api(`/api/knihy?zoradit=${column}&smer=DESC`)).length, 5);
+                    assert.equal((await api(`/api/knihy?zoradit=${column}&smer=DESC`)).length, expectedBookIds.length);
                 }
             });
 

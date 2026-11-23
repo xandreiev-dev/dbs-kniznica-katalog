@@ -28,6 +28,7 @@ Prihlasenie plni model zo zadania: overenie hesla a stav v danej karte prehliada
 - Cez formular sa overilo vytvorenie troch uctov a odstranenie jedneho tlacidlom s potvrdenim. V hlavnej databaze zostavaju Adam Kovac a Nina Horvathova s testovacimi adresami `example.com`.
 - V phpMyAdmin, tabulka `pouzivatelia`, Prehlad so zobrazenim uplnych textov, sa overili dva rozdielne bcrypt hashe `$2b$10$…` pre rovnake skusobne heslo `tajne123`. V databaze sa nenachadza otvorene heslo.
 - Povodnych pat knih zostalo po skusani nezmenenych. Testy uprav cien prebiehali v docasnych databazach.
+- Katalog bol nasledne rozsireny o 12 knih s autormi, rokmi a cenami. Aktualny export obsahuje 17 knih a 11 autorov; povodne knihy a pouzivatelia zostali zachovani.
 - Dodatocna kontrola podla pripomienok: samostatny PATCH ceny, pole `#cena`, zobrazenie ceny v tabulke a PUT uprava knihy. Integracne testy overuju aj zachovanie ostatnych udajov pri PATCH, nulovu cenu, opakovane ulozenie rovnakej ceny a chyby 400/404.
 
 Snimky overenia: [katalog](screenshots/katalog.png), [pouzivatelia](screenshots/pouzivatelia.png), [bcrypt hashe v phpMyAdmin](screenshots/phpmyadmin.png).
