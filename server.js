@@ -3,6 +3,8 @@ const mysql = require('mysql2/promise');
 const path = require('node:path');
 const bcrypt = require('bcryptjs');
 const { rateLimit } = require('express-rate-limit');
+const session = require('express-session');
+const { randomBytes } = require('node:crypto');
 
 const app = express();
 const db = mysql.createPool({
@@ -22,10 +24,41 @@ app.use((req, res, next) => {
     next();
 });
 app.use(express.json({ limit: '16kb' }));
+app.use(session({
+    name: 'kniznica.sid',
+    secret: process.env.SESSION_SECRET || randomBytes(32).toString('hex'),
+    resave: false,
+    saveUninitialized: false,
+    cookie: { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', maxAge: 2 * 60 * 60 * 1000 },
+}));
 app.use('/api', (req, res, next) => {
     res.set('Cache-Control', 'no-store');
+    const origin = req.get('origin');
+    if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method) && origin && origin !== `${req.protocol}://${req.get('host')}`) {
+        return res.status(403).json({ sprava: 'Poziadavka musi pochadzat z tejto aplikacie.' });
+    }
     next();
 });
+
+async function currentUser(req) {
+    if (!req.session.userId) return null;
+    const [[user]] = await db.execute('SELECT id, meno, email FROM pouzivatelia WHERE id = ?', [req.session.userId]);
+    if (!user) delete req.session.userId;
+    return user || null;
+}
+
+async function requireUser(req, res, next) {
+    const user = await currentUser(req);
+    if (!user) return res.status(401).json({ sprava: 'Pre upravu sa prihlaste do povoleneho uctu.' });
+    req.user = user;
+    next();
+}
+
+app.use('/api/knihy', (req, res, next) => {
+    if (['GET', 'HEAD'].includes(req.method)) return next();
+    return requireUser(req, res, next);
+});
+app.use('/api/pouzivatelia', requireUser);
 
 let schema;
 async function bookSchema() {
@@ -238,12 +271,39 @@ app.delete('/api/pouzivatelia/:id', async (req, res) => {
     if (!/^[1-9]\d*$/.test(req.params.id) || id > 2147483647) {
         return res.status(400).send('Neplatne ID pouzivatela.');
     }
-    const [result] = await db.execute('DELETE FROM pouzivatelia WHERE id = ?', [id]);
-    if (!result.affectedRows) return res.status(404).send('Pouzivatel sa nenasiel.');
+    const connection = await db.getConnection();
+    try {
+        await connection.beginTransaction();
+        const [users] = await connection.query('SELECT id FROM pouzivatelia ORDER BY id FOR UPDATE');
+        if (!users.some(user => user.id === req.user.id)) {
+            await connection.rollback();
+            return res.status(401).send('Prihlasenie uz nie je platne.');
+        }
+        if (!users.some(user => user.id === id)) {
+            await connection.rollback();
+            return res.status(404).send('Pouzivatel sa nenasiel.');
+        }
+        if (users.length === 1) {
+            await connection.rollback();
+            return res.status(409).send('Posledneho pouzivatela nie je mozne vymazat.');
+        }
+        await connection.execute('DELETE FROM pouzivatelia WHERE id = ?', [id]);
+        await connection.commit();
+    } catch (error) {
+        await connection.rollback();
+        throw error;
+    } finally {
+        connection.release();
+    }
+    if (id === req.user.id) delete req.session.userId;
     res.send('Pouzivatel vymazany.');
 });
 
-app.post('/api/prihlasenie', credentialLimit, async (req, res) => {
+app.get('/api/prihlasenie', async (req, res) => {
+    res.json({ pouzivatel: await currentUser(req) });
+});
+
+app.post('/api/prihlasenie', credentialLimit, async (req, res, next) => {
     const email = readEmail(req.body?.email);
     const heslo = req.body?.heslo;
     if (!email || typeof heslo !== 'string' || !heslo || Buffer.byteLength(heslo, 'utf8') > 72) {
@@ -253,9 +313,24 @@ app.post('/api/prihlasenie', credentialLimit, async (req, res) => {
     if (!user || !await bcrypt.compare(heslo, user.heslo_hash)) {
         return res.status(401).json({ sprava: 'Nespravny e-mail alebo heslo.' });
     }
-    res.json({
-        sprava: 'Prihlasenie uspesne.',
-        pouzivatel: { id: user.id, meno: user.meno, email: user.email },
+    req.session.regenerate(error => {
+        if (error) return next(error);
+        req.session.userId = user.id;
+        req.session.save(error => {
+            if (error) return next(error);
+            res.json({
+                sprava: 'Prihlasenie uspesne.',
+                pouzivatel: { id: user.id, meno: user.meno, email: user.email },
+            });
+        });
+    });
+});
+
+app.post('/api/odhlasenie', (req, res, next) => {
+    req.session.destroy(error => {
+        if (error) return next(error);
+        res.clearCookie('kniznica.sid', { path: '/' });
+        res.json({ sprava: 'Boli ste odhlaseny.' });
     });
 });
 

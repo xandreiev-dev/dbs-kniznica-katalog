@@ -43,11 +43,15 @@ async function startServer(database, overrides = {}) {
     throw new Error('Test server did not start.');
 }
 
-async function request(url, route, method = 'GET', body, expected = 200) {
+async function request(url, route, method = 'GET', body, expected = 200, auth) {
     const response = await fetch(url + route, {
-        method, headers: { 'Content-Type': 'application/json' },
+        method, headers: { 'Content-Type': 'application/json', ...(auth?.cookie ? { Cookie: auth.cookie } : {}) },
         body: body === undefined ? undefined : JSON.stringify(body),
     });
+    if (auth && response.headers.has('set-cookie')) {
+        auth.setCookie = response.headers.get('set-cookie');
+        auth.cookie = auth.setCookie.split(';')[0];
+    }
     const content = await response.text();
     assert.equal(response.status, expected, `${method} ${route}: ${content}`);
     return response.headers.get('content-type')?.includes('application/json') ? JSON.parse(content) : content;
@@ -73,10 +77,44 @@ for (const schema of ['relational', 'flat']) {
             }
             await db.query(`USE \`${database}\``);
             await db.query(fs.readFileSync(path.join(root, 'migrations/010-pouzivatelia.sql'), 'utf8'));
+            await db.query('DELETE FROM pouzivatelia');
+            const [owner] = await db.execute('INSERT INTO pouzivatelia (meno, email, heslo_hash) VALUES (?, ?, ?)',
+                ['Test Owner', 'owner@example.com', await bcrypt.hash('ownerTest123', 10)]);
             const [fixtureBooks] = await db.query('SELECT id FROM knihy ORDER BY id');
             const expectedBookIds = fixtureBooks.map(book => book.id);
             app = await startServer(database);
-            const api = (...args) => request(app.url, ...args);
+            const auth = { cookie: '' };
+            const api = (route, method, body, expected) => request(app.url, route, method, body, expected, auth);
+
+            await t.test('Guests can read catalog but cannot write or create accounts', async () => {
+                assert.equal((await request(app.url, '/api/knihy')).length, expectedBookIds.length);
+                assert.deepEqual(await request(app.url, '/api/prihlasenie'), { pouzivatel: null });
+                const [before] = await db.query('SELECT * FROM knihy ORDER BY id');
+                for (const [route, method, body] of [
+                    ['/api/knihy', 'POST', { nazov: 'Forbidden', autor: 'Guest', rok: 2026, cena: 1 }],
+                    ['/api/knihy/1', 'PUT', { nazov: 'Forbidden', autor: 'Guest', rok: 2026, cena: 1 }],
+                    ['/api/knihy/1/cena', 'PATCH', { cena: 1 }],
+                    ['/api/knihy/zvysenie-ceny', 'PATCH', { percento: 10 }],
+                    ['/api/pouzivatelia', 'GET'],
+                    ['/api/pouzivatelia', 'POST', { meno: 'Guest', email: 'guest@example.com', heslo: 'tajne123' }],
+                    [`/api/pouzivatelia/${owner.insertId}`, 'DELETE'],
+                ]) await request(app.url, route, method, body, 401);
+                const forged = await fetch(app.url + '/api/knihy/1/cena', { method: 'PATCH',
+                    headers: { 'Content-Type': 'application/json', Cookie: 'kniznica.sid=s%3Aforged.invalid' }, body: '{"cena":1}' });
+                assert.equal(forged.status, 401);
+                assert.deepEqual((await db.query('SELECT * FROM knihy ORDER BY id'))[0], before);
+            });
+
+            await t.test('Login issues HttpOnly cookie and permits invited user management', async () => {
+                await api('/api/prihlasenie', 'POST', { email: 'owner@example.com', heslo: 'ownerTest123' });
+                assert.match(auth.cookie, /^kniznica\.sid=/);
+                assert.match(auth.setCookie, /HttpOnly/i);
+                assert.match(auth.setCookie, /SameSite=Lax/i);
+                assert.equal((await api('/api/prihlasenie')).pouzivatel.id, owner.insertId);
+                const denied = await fetch(app.url + '/api/knihy/1/cena', { method: 'PATCH',
+                    headers: { 'Content-Type': 'application/json', Cookie: auth.cookie, Origin: 'https://other.example.com' }, body: '{"cena":1}' });
+                assert.equal(denied.status, 403);
+            });
 
             await t.test('SQL filtering, sorting and untrusted sort names', async () => {
                 assert.equal((await api('/api/knihy')).length, expectedBookIds.length);
@@ -114,11 +152,10 @@ for (const schema of ['relational', 'flat']) {
             });
 
             await t.test('Registration, salts, safe response fields and duplicate email', async () => {
-                await db.query('DELETE FROM pouzivatelia');
                 for (let i = 1; i <= 3; i++) {
                     await api('/api/pouzivatelia', 'POST', { meno: `Test ${i}`, email: `test${i}@example.com`, heslo: 'tajne123' }, 201);
                 }
-                const [users] = await db.query('SELECT * FROM pouzivatelia ORDER BY id');
+                const [users] = await db.execute('SELECT * FROM pouzivatelia WHERE id <> ? ORDER BY id', [owner.insertId]);
                 assert.equal(users.length, 3);
                 assert.notEqual(users[0].heslo_hash, users[1].heslo_hash);
                 for (const user of users) {
@@ -139,7 +176,7 @@ for (const schema of ['relational', 'flat']) {
             await t.test('Concurrent duplicate registration remains unique', async () => {
                 const statuses = await Promise.all(Array.from({ length: 3 }, async () => {
                     const response = await fetch(app.url + '/api/pouzivatelia', { method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
+                        headers: { 'Content-Type': 'application/json', Cookie: auth.cookie },
                         body: JSON.stringify({ meno: 'Concurrent', email: 'race@example.com', heslo: 'tajne123' }) });
                     return response.status;
                 }));
@@ -167,6 +204,27 @@ for (const schema of ['relational', 'flat']) {
                 await api('/api/pouzivatelia/1 OR 1=1', 'DELETE', undefined, 400);
                 assert.ok(!(await api('/api/pouzivatelia')).some(user => user.id === id));
                 assert.match(await api('/nested/neexistuje', 'GET', undefined, 404), /404/);
+            });
+
+            await t.test('Deleted account loses access even with its original cookie', async () => {
+                await api('/api/pouzivatelia', 'POST', { meno: 'Revoked', email: 'revoked@example.com', heslo: 'tajne123' }, 201);
+                const revoked = { cookie: '' };
+                const result = await request(app.url, '/api/prihlasenie', 'POST', { email: 'revoked@example.com', heslo: 'tajne123' }, 200, revoked);
+                await api(`/api/pouzivatelia/${result.pouzivatel.id}`, 'DELETE');
+                await request(app.url, '/api/knihy/1/cena', 'PATCH', { cena: 1 }, 401, revoked);
+                assert.deepEqual(await request(app.url, '/api/prihlasenie', 'GET', undefined, 200, revoked), { pouzivatel: null });
+            });
+
+            await t.test('Logout revokes server session and last account cannot be deleted', async () => {
+                const oldCookie = auth.cookie;
+                await api('/api/odhlasenie', 'POST');
+                await request(app.url, '/api/knihy/1/cena', 'PATCH', { cena: 1 }, 401, { cookie: oldCookie });
+                assert.deepEqual(await api('/api/prihlasenie'), { pouzivatel: null });
+                await api('/api/prihlasenie', 'POST', { email: 'test1@example.com', heslo: 'tajne123' });
+                const user = (await api('/api/prihlasenie')).pouzivatel;
+                await db.execute('DELETE FROM pouzivatelia WHERE id <> ?', [user.id]);
+                await api(`/api/pouzivatelia/${user.id}`, 'DELETE', undefined, 409);
+                assert.equal((await api('/api/pouzivatelia')).length, 1);
             });
 
             await t.test('Repeated authentication attempts are limited', async () => {
