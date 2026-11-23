@@ -11,16 +11,19 @@ const addBook = document.querySelector('#add-book');
 const raisePrice = document.querySelector('#raise-price');
 const bookDialog = document.querySelector('#book-dialog');
 const bookForm = document.querySelector('#book-form');
+const bookPriceDialog = document.querySelector('#book-price-dialog');
+const bookPriceForm = document.querySelector('#book-price-form');
 const priceDialog = document.querySelector('#price-dialog');
 const priceForm = document.querySelector('#price-form');
 const currency = new Intl.NumberFormat('sk-SK', { style: 'currency', currency: 'EUR' });
 let books = [];
 let editingId = null;
+let pricingId = null;
 let loading;
 let searchTimer;
 
 function renderBooks() {
-    count.textContent = `Počet kníh: ${books.length}`;
+    count.textContent = `Pocet knih: ${books.length}`;
     const headers = document.querySelectorAll('.book-table th');
     const sortedIndex = ['id', 'nazov', 'autor', 'rok', 'cena'].indexOf(sortColumn.value);
     headers.forEach((header, index) => {
@@ -36,28 +39,39 @@ function renderBooks() {
         cell.setAttribute('role', 'cell');
         cell.colSpan = 6;
         cell.className = 'empty';
-        cell.textContent = search.value.trim() ? 'Vyhľadávaniu nezodpovedá žiadna kniha.' : 'V katalógu zatiaľ nie sú knihy.';
+        cell.textContent = search.value.trim() ? 'Vyhladavaniu nezodpoveda ziadna kniha.' : 'V katalogu zatial nie su knihy.';
         return;
     }
 
-    for (const book of books) {
+    for (const kniha of books) {
         const row = rows.insertRow();
         row.setAttribute('role', 'row');
-        const values = [book.id, book.nazov, book.autor, book.rok ?? '—',
-            book.cena == null ? '—' : currency.format(Number(book.cena))];
+        const values = [kniha.id, kniha.nazov, kniha.autor, kniha.rok ?? '—'];
         for (const value of values) {
             const cell = row.insertCell();
             cell.setAttribute('role', 'cell');
             cell.textContent = value;
         }
+        const price = row.insertCell();
+        price.setAttribute('role', 'cell');
+        price.textContent = kniha.cena == null ? '—' : currency.format(Number(kniha.cena));
         const edit = document.createElement('button');
         edit.type = 'button';
-        edit.textContent = 'Upraviť';
-        edit.setAttribute('aria-label', `Upraviť: ${book.nazov}`);
-        edit.addEventListener('click', () => openBook(book));
+        edit.textContent = 'Upravit';
+        edit.setAttribute('aria-label', `Upravit: ${kniha.nazov}`);
+        edit.addEventListener('click', () => openBook(kniha));
+        const changePrice = document.createElement('button');
+        changePrice.type = 'button';
+        changePrice.textContent = 'Zmenit cenu';
+        changePrice.setAttribute('aria-label', `Zmenit cenu: ${kniha.nazov}`);
+        changePrice.addEventListener('click', () => openBookPrice(kniha));
         const action = row.insertCell();
         action.setAttribute('role', 'cell');
-        action.append(edit);
+        action.className = 'book-actions';
+        const buttons = document.createElement('div');
+        buttons.className = 'row-actions';
+        buttons.append(edit, changePrice);
+        action.append(buttons);
     }
 }
 
@@ -66,7 +80,7 @@ async function loadBooks(message = '') {
     loading?.abort();
     const controller = new AbortController();
     loading = controller;
-    status.textContent = 'Načítavam knihy…';
+    status.textContent = 'Nacitavam knihy…';
     status.classList.remove('error');
     retry.hidden = true;
     addBook.disabled = true;
@@ -82,7 +96,7 @@ async function loadBooks(message = '') {
         status.textContent = message;
     } catch (error) {
         if (error.name === 'AbortError' || loading !== controller) return;
-        status.textContent = message ? `${message} Zoznam sa nepodarilo obnoviť.` : error.message;
+        status.textContent = message ? `${message} Zoznam sa nepodarilo obnovit.` : error.message;
         status.classList.add('error');
         retry.hidden = false;
     }
@@ -91,7 +105,7 @@ async function loadBooks(message = '') {
 function openBook(book) {
     editingId = book?.id ?? null;
     bookForm.reset();
-    document.querySelector('#book-heading').textContent = book ? 'Upraviť knihu' : 'Pridať knihu';
+    document.querySelector('#book-heading').textContent = book ? 'Upravit knihu' : 'Pridat knihu';
     document.querySelector('#book-error').textContent = '';
     const authors = document.querySelector('#authors');
     authors.replaceChildren(...[...new Set(books.map(item => item.autor))].filter(Boolean).sort().map(name => {
@@ -105,6 +119,16 @@ function openBook(book) {
         }
     }
     bookDialog.showModal();
+}
+
+function openBookPrice(kniha) {
+    pricingId = kniha.id;
+    bookPriceForm.reset();
+    document.querySelector('#book-price-title').textContent = kniha.nazov;
+    document.querySelector('#cena').value = kniha.cena ?? '';
+    document.querySelector('#book-price-error').textContent = '';
+    bookPriceDialog.showModal();
+    document.querySelector('#cena').select();
 }
 
 async function save(form, dialog, errorElement, submit) {
@@ -129,9 +153,19 @@ bookForm.addEventListener('submit', event => {
     data.cena = data.cena === '' ? null : Number(data.cena);
     const id = editingId;
     save(bookForm, bookDialog, document.querySelector('#book-error'), async () => {
-        await requestCatalog(id === null ? '/api/knihy' : `/api/knihy/${id}`,
-            id === null ? 'POST' : 'PUT', data);
-        return id === null ? 'Kniha bola pridaná.' : 'Zmeny knihy boli uložené.';
+        if (id === null) await requestCatalog('/api/knihy', 'POST', data);
+        else await requestCatalog(`/api/knihy/${id}`, 'PUT', data);
+        return id === null ? 'Kniha bola pridana.' : 'Zmeny knihy boli ulozene.';
+    });
+});
+
+bookPriceForm.addEventListener('submit', event => {
+    event.preventDefault();
+    const id = pricingId;
+    const cena = Number(document.querySelector('#cena').value);
+    save(bookPriceForm, bookPriceDialog, document.querySelector('#book-price-error'), async () => {
+        await requestCatalog(`/api/knihy/${id}/cena`, 'PATCH', { cena });
+        return 'Cena knihy bola zmenena.';
     });
 });
 
@@ -140,11 +174,11 @@ priceForm.addEventListener('submit', event => {
     const percento = Number(priceForm.elements.percento.value);
     save(priceForm, priceDialog, document.querySelector('#price-error'), async () => {
         const result = await requestCatalog('/api/knihy/zvysenie-ceny', 'PATCH', { percento });
-        return `Zvýšenie o ${percento.toLocaleString('sk-SK')} % dokončené. Počet kníh: ${result.pocet}.`;
+        return `Zvysenie o ${percento.toLocaleString('sk-SK')} % dokoncene. Pocet knih: ${result.pocet}.`;
     });
 });
 
-for (const dialog of [bookDialog, priceDialog]) {
+for (const dialog of [bookDialog, bookPriceDialog, priceDialog]) {
     dialog.querySelector('[data-close]').addEventListener('click', () => dialog.close());
     dialog.addEventListener('cancel', event => {
         if (dialog.querySelector('button[type="submit"]').disabled) event.preventDefault();

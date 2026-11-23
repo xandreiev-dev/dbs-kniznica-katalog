@@ -34,7 +34,7 @@ loginForm.addEventListener('submit', async event => {
         loginMessage.classList.add('error');
     } finally {
         button.disabled = false;
-        button.textContent = 'Prihlásiť sa';
+        button.textContent = 'Prihlasit sa';
     }
 });
 
@@ -43,7 +43,7 @@ document.querySelector('#odhlasitBtn').addEventListener('click', () => {
     showLoginState();
     loginMessage.classList.remove('error');
     loginMessage.classList.add('success');
-    loginMessage.textContent = 'Boli ste odhlásený.';
+    loginMessage.textContent = 'Boli ste odhlaseny.';
     document.querySelector('#email').focus();
 });
 

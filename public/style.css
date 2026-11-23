@@ -100,6 +100,8 @@ th { color: var(--muted); font-size: .875rem; background: #eef1eb; }
 .book-table td:nth-child(3) { overflow-wrap: anywhere; }
 .book-table td:nth-child(1), .book-table td:nth-child(4), .book-table td:nth-child(5) { font-variant-numeric: tabular-nums; }
 .book-table th:nth-child(5), .book-table td:nth-child(5) { text-align: right; white-space: nowrap; }
+.book-table th:last-child { width: 16rem; }
+.row-actions { display: flex; flex-wrap: wrap; justify-content: end; gap: .5rem; }
 th:last-child, td:last-child { text-align: right; }
 td.empty { padding: 1.5rem 1rem; color: var(--muted); text-align: left; }
 
@@ -184,6 +186,7 @@ dialog .error:empty { display: none; }
     .book-table tbody td:nth-child(4) { grid-area: 4 / 1; color: var(--muted); }
     .book-table tbody td:nth-child(5) { grid-area: 3 / 2; }
     .book-table tbody td:nth-child(6) { grid-area: 4 / 2; }
+    .book-actions .row-actions { flex-direction: column; }
     .users-table tbody td:nth-child(2) { grid-area: 2 / 1 / 2 / 3; }
     .users-table tbody td:nth-child(3) { grid-area: 3 / 1 / 3 / 3; }
     .users-table tbody td:nth-child(4) { grid-area: 4 / 2; }

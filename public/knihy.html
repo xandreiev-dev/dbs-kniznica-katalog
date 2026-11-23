@@ -3,47 +3,47 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Knižnica | Katalóg kníh</title>
+    <title>Kniznica | Katalog knih</title>
     <link rel="stylesheet" href="style.css">
     <script src="app.js" defer></script>
     <script src="knihy.js" defer></script>
 </head>
 <body>
     <header class="topbar" id="topbar">
-        <nav class="container fallback-nav" aria-label="Hlavná navigácia">
-            <a href="/knihy.html">Knižnica</a>
-            <a href="/pouzivatelia.html">Používatelia</a>
-            <a href="/prihlasenie.html">Prihlásenie</a>
+        <nav class="container fallback-nav" aria-label="Hlavna navigacia">
+            <a href="/knihy.html">Kniznica</a>
+            <a href="/pouzivatelia.html">Pouzivatelia</a>
+            <a href="/prihlasenie.html">Prihlasenie</a>
         </nav>
     </header>
 
     <main class="container">
         <header class="page-heading">
             <div>
-                <h1>Katalóg kníh</h1>
+                <h1>Katalog knih</h1>
                 <p>Spravujte knihy, autorov a ceny na jednom mieste.</p>
             </div>
-            <button class="primary" id="add-book" type="button" disabled>+ Pridať knihu</button>
+            <button class="primary" id="add-book" type="button" disabled>+ Pridat knihu</button>
         </header>
 
         <section class="catalog" aria-labelledby="catalog-heading">
             <div class="toolbar">
                 <div>
-                    <h2 id="catalog-heading">Zoznam kníh</h2>
+                    <h2 id="catalog-heading">Zoznam knih</h2>
                     <p id="book-count"></p>
                 </div>
-                <button id="raise-price" type="button" disabled>Zvýšiť ceny</button>
+                <button id="raise-price" type="button" disabled>Zvysit ceny</button>
             </div>
             <div id="filterPanel" class="filter-panel">
                 <div class="search">
-                    <label for="hladatInput">Hľadať podľa názvu alebo autora</label>
-                    <input id="hladatInput" type="search" maxlength="255" placeholder="Napr. názov knihy">
+                    <label for="hladatInput">Hladat podla nazvu alebo autora</label>
+                    <input id="hladatInput" type="search" maxlength="255" placeholder="Napr. nazov knihy">
                 </div>
                 <div>
-                    <label for="zoraditSelect">Zoradiť podľa</label>
+                    <label for="zoraditSelect">Zoradit podla</label>
                     <select id="zoraditSelect">
                         <option value="id">ID</option>
-                        <option value="nazov">Názov</option>
+                        <option value="nazov">Nazov</option>
                         <option value="autor">Autor</option>
                         <option value="rok">Rok vydania</option>
                         <option value="cena">Cena</option>
@@ -56,51 +56,66 @@
                         <option value="DESC">Zostupne</option>
                     </select>
                 </div>
-                <button id="resetFilterBtn" type="button">Zrušiť filter</button>
+                <button id="resetFilterBtn" type="button">Zrusit filter</button>
             </div>
-            <div class="table-wrap" role="region" aria-label="Zoznam kníh" tabindex="0">
+            <div class="table-wrap" role="region" aria-label="Zoznam knih" tabindex="0">
                 <table class="book-table" role="table">
                     <thead role="rowgroup"><tr role="row">
-                        <th scope="col" role="columnheader">ID</th><th scope="col" role="columnheader">Názov</th><th scope="col" role="columnheader">Autor</th>
+                        <th scope="col" role="columnheader">ID</th><th scope="col" role="columnheader">Nazov</th><th scope="col" role="columnheader">Autor</th>
                         <th scope="col" role="columnheader">Rok</th><th scope="col" role="columnheader">Cena</th><th scope="col" role="columnheader">Akcia</th>
                     </tr></thead>
                     <tbody id="book-rows" role="rowgroup"></tbody>
                 </table>
             </div>
             <div class="catalog-status">
-                <p id="status" role="status">Načítavam knihy…</p>
-                <button id="retry" type="button" hidden>Načítať znova</button>
+                <p id="status" role="status">Nacitavam knihy…</p>
+                <button id="retry" type="button" hidden>Nacitat znova</button>
             </div>
         </section>
     </main>
 
     <dialog id="book-dialog" aria-labelledby="book-heading">
         <form id="book-form">
-            <h2 id="book-heading">Pridať knihu</h2>
-            <label>Názov knihy <input name="nazov" maxlength="255" required autofocus></label>
+            <h2 id="book-heading">Pridat knihu</h2>
+            <label>Nazov knihy <input name="nazov" maxlength="255" required autofocus></label>
             <label>Autor <input name="autor" list="authors" maxlength="100" required></label>
             <datalist id="authors"></datalist>
             <div class="fields">
                 <label>Rok vydania <input name="rok" type="number" min="1" max="9999" step="1" required></label>
-                <label>Cena v EUR <input name="cena" type="number" min="0" max="99999999.99" step="0.01"></label>
+                <label>Cena v EUR <input id="book-cena" name="cena" type="number" min="0" max="99999999.99" step="0.01"></label>
             </div>
             <p class="error" id="book-error" role="alert"></p>
             <div class="actions">
-                <button type="button" data-close>Zrušiť</button>
-                <button type="submit" class="primary">Uložiť knihu</button>
+                <button type="button" data-close>Zrusit</button>
+                <button type="submit" class="primary">Ulozit knihu</button>
+            </div>
+        </form>
+    </dialog>
+
+    <dialog id="book-price-dialog" aria-labelledby="book-price-heading" aria-describedby="book-price-title">
+        <form id="book-price-form">
+            <h2 id="book-price-heading">Zmenit cenu knihy</h2>
+            <p id="book-price-title"></p>
+            <label for="cena">Nova cena v EUR
+                <input id="cena" name="cena" type="number" min="0" max="99999999.99" step="0.01" required autofocus>
+            </label>
+            <p class="error" id="book-price-error" role="alert"></p>
+            <div class="actions">
+                <button type="button" data-close>Zrusit</button>
+                <button type="submit" class="primary">Ulozit cenu</button>
             </div>
         </form>
     </dialog>
 
     <dialog id="price-dialog" aria-labelledby="price-heading">
         <form id="price-form">
-            <h2 id="price-heading">Zvýšiť ceny</h2>
-            <p>Zmenia sa ceny všetkých kníh s kladnou cenou, aj keď je zoznam filtrovaný.</p>
-            <label>Zvýšenie v percentách <input name="percento" type="number" min="0.01" max="100" step="0.01" value="10" required autofocus></label>
+            <h2 id="price-heading">Zvysit ceny</h2>
+            <p>Zmenia sa ceny vsetkych knih s kladnou cenou, aj ked je zoznam filtrovany.</p>
+            <label>Zvysenie v percentach <input name="percento" type="number" min="0.01" max="100" step="0.01" value="10" required autofocus></label>
             <p class="error" id="price-error" role="alert"></p>
             <div class="actions">
-                <button type="button" data-close>Zrušiť</button>
-                <button type="submit" class="primary">Potvrdiť zvýšenie</button>
+                <button type="button" data-close>Zrusit</button>
+                <button type="submit" class="primary">Potvrdit zvysenie</button>
             </div>
         </form>
     </dialog>

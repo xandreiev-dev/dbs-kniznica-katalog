@@ -54,7 +54,7 @@ async function request(url, route, method = 'GET', body, expected = 200) {
 }
 
 for (const schema of ['relational', 'flat']) {
-    test(`Cvičenie 10: ${schema} schema`, { timeout: 60000 }, async t => {
+    test(`Cvicenie 10: ${schema} schema`, { timeout: 60000 }, async t => {
         const db = await mysql.createConnection(config);
         const database = `dbs_test_10_${schema}_${process.pid}_${Date.now()}`;
         let app;
@@ -90,6 +90,27 @@ for (const schema of ['relational', 'flat']) {
                 }
             });
 
+            await t.test('PATCH updates only one price; PUT edits book details', async () => {
+                const before = await api('/api/knihy');
+                const original = before.find(book => book.id === 1);
+                await api('/api/knihy/1/cena', 'PATCH', { cena: 19.95 });
+                let after = await api('/api/knihy');
+                assert.deepEqual(after.find(book => book.id === 1), { ...original, cena: '19.95' });
+                assert.deepEqual(after.filter(book => book.id !== 1), before.filter(book => book.id !== 1));
+                await api('/api/knihy/1/cena', 'PATCH', { cena: 19.95 });
+                await api('/api/knihy/1/cena', 'PATCH', { cena: 0 });
+                assert.equal((await api('/api/knihy')).find(book => book.id === 1).cena, '0.00');
+                for (const body of [{}, { cena: null }, { cena: -1 }, { cena: '12.50' }, { cena: 1.999 }, { cena: 100000000 }]) {
+                    await api('/api/knihy/1/cena', 'PATCH', body, 400);
+                }
+                await api('/api/knihy/abc/cena', 'PATCH', { cena: 12 }, 400);
+                await api('/api/knihy/999999/cena', 'PATCH', { cena: 12 }, 404);
+                await api('/api/knihy/1', 'PUT', { nazov: 'Upravena kniha', autor: original.autor, rok: 2026 });
+                after = await api('/api/knihy');
+                assert.deepEqual(after.find(book => book.id === 1), { ...original, nazov: 'Upravena kniha', rok: 2026, cena: '0.00' });
+                await api('/api/knihy/1', 'PUT', { nazov: original.nazov, autor: original.autor, rok: original.rok, cena: Number(original.cena) });
+            });
+
             await t.test('Registration, salts, safe response fields and duplicate email', async () => {
                 await db.query('DELETE FROM pouzivatelia');
                 for (let i = 1; i <= 3; i++) {
@@ -108,7 +129,7 @@ for (const schema of ['relational', 'flat']) {
                 await api('/api/pouzivatelia', 'POST', { meno: 'Duplicate', email: ' TEST1@EXAMPLE.COM ', heslo: 'tajne123' }, 409);
                 for (const body of [null, {}, { meno: ' ', email: 'a@example.com', heslo: 'tajne123' },
                     { meno: 'X', email: 'invalid', heslo: 'tajne123' }, { meno: 'X', email: 'x@example.com', heslo: '12345' },
-                    { meno: 'X', email: 'x@example.com', heslo: 'é'.repeat(37) }, { meno: 'X', email: 'x@example.com', heslo: 123456 }]) {
+                    { meno: 'X', email: 'x@example.com', heslo: '\u00e9'.repeat(37) }, { meno: 'X', email: 'x@example.com', heslo: 123456 }]) {
                     await api('/api/pouzivatelia', 'POST', body, 400);
                 }
             });

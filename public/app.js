@@ -10,7 +10,7 @@ async function requestCatalog(url, method = 'GET', data, signal) {
     const result = response.headers.get('Content-Type')?.includes('application/json')
         ? await response.json() : await response.text();
     if (!response.ok) {
-        throw new Error(typeof result === 'string' ? result || 'Požiadavka zlyhala.' : result.sprava || 'Požiadavka zlyhala.');
+        throw new Error(typeof result === 'string' ? result || 'Poziadavka zlyhala.' : result.sprava || 'Poziadavka zlyhala.');
     }
     return result;
 }
@@ -31,7 +31,7 @@ function renderLoginStatus() {
     const label = document.querySelector('#session-user');
     if (label) {
         label.hidden = !user;
-        label.textContent = user ? `Prihlásený: ${user.meno}` : '';
+        label.textContent = user ? `Prihlaseny: ${user.meno}` : '';
     }
 }
 
@@ -40,7 +40,7 @@ async function loadTopbar() {
     if (!header) return;
     try {
         const response = await fetch('/topbar.html');
-        if (!response.ok) throw new Error('Navigácia sa nenačítala.');
+        if (!response.ok) throw new Error('Navigacia sa nenacitala.');
         const template = document.createElement('template');
         template.innerHTML = await response.text();
         header.replaceChildren(template.content);

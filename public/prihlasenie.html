@@ -3,27 +3,27 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Prihlásenie | Knižnica</title>
+    <title>Prihlasenie | Kniznica</title>
     <link rel="stylesheet" href="/style.css">
     <script src="/app.js" defer></script>
     <script src="/prihlasenie.js" defer></script>
 </head>
 <body>
     <header class="topbar" id="topbar">
-        <nav class="container fallback-nav" aria-label="Hlavná navigácia">
-            <a href="/knihy.html">Knižnica</a>
-            <a href="/pouzivatelia.html">Používatelia</a>
-            <a href="/prihlasenie.html">Prihlásenie</a>
+        <nav class="container fallback-nav" aria-label="Hlavna navigacia">
+            <a href="/knihy.html">Kniznica</a>
+            <a href="/pouzivatelia.html">Pouzivatelia</a>
+            <a href="/prihlasenie.html">Prihlasenie</a>
         </nav>
     </header>
     <main class="container">
         <header class="page-heading">
             <div>
-                <h1>Prihlásenie</h1>
-                <p>Prihláste sa svojím e-mailom a heslom.</p>
+                <h1>Prihlasenie</h1>
+                <p>Prihlaste sa svojim e-mailom a heslom.</p>
             </div>
         </header>
-        <section class="form-panel login-panel" aria-label="Prihlásenie používateľa">
+        <section class="form-panel login-panel" aria-label="Prihlasenie pouzivatela">
             <form id="prihlasenieForm" class="stack-form">
                 <label for="email">E-mail
                     <input id="email" name="email" type="email" maxlength="150" autocomplete="username" required>
@@ -31,15 +31,15 @@
                 <label for="heslo">Heslo
                     <input id="heslo" name="heslo" type="password" maxlength="72" autocomplete="current-password" required>
                 </label>
-                <button type="submit" class="primary">Prihlásiť sa</button>
-                <p class="hint">Nemáte účet? <a href="/pouzivatelia.html">Zaregistrovať používateľa</a></p>
+                <button type="submit" class="primary">Prihlasit sa</button>
+                <p class="hint">Nemate ucet? <a href="/pouzivatelia.html">Zaregistrovat pouzivatela</a></p>
             </form>
             <div id="vysledok" class="stack-form" hidden>
-                <h2>Ste prihlásený</h2>
+                <h2>Ste prihlaseny</h2>
                 <p id="login-name"></p>
                 <p id="login-email" class="hint"></p>
-                <a class="return-link" href="/knihy.html">Prejsť do katalógu</a>
-                <button type="button" id="odhlasitBtn">Odhlásiť sa</button>
+                <a class="return-link" href="/knihy.html">Prejst do katalogu</a>
+                <button type="button" id="odhlasitBtn">Odhlasit sa</button>
             </div>
             <p id="login-message" class="form-message" role="status" aria-atomic="true"></p>
         </section>

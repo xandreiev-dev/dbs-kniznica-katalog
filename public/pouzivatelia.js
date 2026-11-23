@@ -15,12 +15,12 @@ async function loadUsers(message = '') {
     const controller = new AbortController();
     loadingUsers = controller;
     usersRetry.hidden = true;
-    usersStatus.textContent = 'Načítavam používateľov…';
+    usersStatus.textContent = 'Nacitavam pouzivatelov…';
     usersStatus.classList.remove('error');
     try {
         const users = await requestCatalog('/api/pouzivatelia', 'GET', undefined, controller.signal);
         if (loadingUsers !== controller) return;
-        document.querySelector('#users-count').textContent = `Počet používateľov: ${users.length}`;
+        document.querySelector('#users-count').textContent = `Pocet pouzivatelov: ${users.length}`;
         usersRows.replaceChildren();
         for (const user of users) {
             const row = usersRows.insertRow();
@@ -33,11 +33,11 @@ async function loadUsers(message = '') {
             const button = document.createElement('button');
             button.type = 'button';
             button.className = 'danger-outline';
-            button.textContent = 'Vymazať';
-            button.setAttribute('aria-label', `Vymazať: ${user.meno}`);
+            button.textContent = 'Vymazat';
+            button.setAttribute('aria-label', `Vymazat: ${user.meno}`);
             button.addEventListener('click', () => {
                 selectedUser = user;
-                document.querySelector('#delete-description').textContent = `${user.meno} (${user.email}) bude natrvalo odstránený zo zoznamu.`;
+                document.querySelector('#delete-description').textContent = `${user.meno} (${user.email}) bude natrvalo odstraneny zo zoznamu.`;
                 document.querySelector('#delete-error').textContent = '';
                 deleteDialog.showModal();
                 document.querySelector('#cancel-delete').focus();
@@ -53,12 +53,12 @@ async function loadUsers(message = '') {
             empty.setAttribute('role', 'cell');
             empty.colSpan = 4;
             empty.className = 'empty';
-            empty.textContent = 'Zatiaľ nie sú zaregistrovaní žiadni používatelia.';
+            empty.textContent = 'Zatial nie su zaregistrovani ziadni pouzivatelia.';
         }
         usersStatus.textContent = message;
     } catch (error) {
         if (error.name === 'AbortError' || loadingUsers !== controller) return;
-        usersStatus.textContent = message ? `${message} Zoznam sa nepodarilo obnoviť.` : error.message;
+        usersStatus.textContent = message ? `${message} Zoznam sa nepodarilo obnovit.` : error.message;
         usersStatus.classList.add('error');
         usersRetry.hidden = false;
     }
@@ -82,7 +82,7 @@ usersForm.addEventListener('submit', async event => {
         userMessage.classList.add('error');
     } finally {
         submit.disabled = false;
-        submit.textContent = 'Registrovať používateľa';
+        submit.textContent = 'Registrovat pouzivatela';
     }
 });
 
