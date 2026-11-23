@@ -33,14 +33,34 @@
                     <h2 id="catalog-heading">Zoznam kníh</h2>
                     <p id="book-count"></p>
                 </div>
-                <div class="search">
-                    <label for="search">Hľadať podľa názvu alebo autora</label>
-                    <input id="search" type="search" placeholder="Napr. názov knihy">
-                </div>
                 <button id="raise-price" type="button" disabled>Zvýšiť ceny</button>
             </div>
+            <div id="filterPanel" class="filter-panel">
+                <div class="search">
+                    <label for="hladatInput">Hľadať podľa názvu alebo autora</label>
+                    <input id="hladatInput" type="search" maxlength="255" placeholder="Napr. názov knihy">
+                </div>
+                <div>
+                    <label for="zoraditSelect">Zoradiť podľa</label>
+                    <select id="zoraditSelect">
+                        <option value="id">ID</option>
+                        <option value="nazov">Názov</option>
+                        <option value="autor">Autor</option>
+                        <option value="rok">Rok vydania</option>
+                        <option value="cena">Cena</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="smerSelect">Poradie</label>
+                    <select id="smerSelect">
+                        <option value="ASC">Vzostupne (ASC)</option>
+                        <option value="DESC">Zostupne (DESC)</option>
+                    </select>
+                </div>
+                <button id="resetFilterBtn" type="button">Zrušiť filter</button>
+            </div>
             <div class="table-wrap" role="region" aria-label="Zoznam kníh" tabindex="0">
-                <table role="table">
+                <table class="book-table" role="table">
                     <thead role="rowgroup"><tr role="row">
                         <th scope="col" role="columnheader">ID</th><th scope="col" role="columnheader">Názov</th><th scope="col" role="columnheader">Autor</th>
                         <th scope="col" role="columnheader">Rok</th><th scope="col" role="columnheader">Cena</th><th scope="col" role="columnheader">Akcia</th>

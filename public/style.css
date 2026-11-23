@@ -60,9 +60,12 @@ main { padding-bottom: 2.5rem; }
 .toolbar > div:first-child { flex: 1 0 12rem; align-self: center; }
 #book-count { margin-top: .2rem; font-size: .875rem; }
 .search { flex: 1 1 13rem; max-width: 21rem; min-width: 0; }
+.filter-panel { display: flex; flex-wrap: wrap; gap: .75rem 1rem; align-items: end; padding: 0 1rem 1rem; }
+.filter-panel .search { max-width: none; }
+.filter-panel > div { min-width: 0; }
 
-button, input { font: inherit; }
-button, input {
+button, input, select { font: inherit; }
+button, input, select {
     border: 1px solid var(--control);
     border-radius: .3rem;
     color: var(--text);
@@ -75,6 +78,7 @@ button.primary:hover:not(:disabled) { background: var(--accent-hover); }
 button:disabled { opacity: .55; cursor: default; }
 label { display: block; font-size: .875rem; font-weight: 600; }
 input { display: block; width: 100%; min-height: 2.75rem; padding: .45rem .65rem; margin-top: .3rem; }
+select { display: block; width: 100%; min-height: 2.75rem; padding: .45rem .65rem; margin-top: .3rem; }
 :focus-visible { outline: 3px solid #25706f; outline-offset: 2px; }
 
 .table-wrap { overflow-x: auto; }
@@ -117,6 +121,7 @@ dialog .error:empty { display: none; }
 .actions { display: flex; justify-content: end; gap: .5rem; flex-wrap: wrap; }
 @media (max-width: 36rem) {
     .search { flex-basis: 100%; max-width: none; }
+    .filter-panel > div:not(.search) { flex: 1 1 8rem; }
     .toolbar > button { margin-left: auto; }
 }
 

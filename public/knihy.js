@@ -1,7 +1,9 @@
 'use strict';
 
 const rows = document.querySelector('#book-rows');
-const search = document.querySelector('#search');
+const search = document.querySelector('#hladatInput');
+const sortColumn = document.querySelector('#zoraditSelect');
+const sortDirection = document.querySelector('#smerSelect');
 const count = document.querySelector('#book-count');
 const status = document.querySelector('#status');
 const retry = document.querySelector('#retry');
@@ -14,26 +16,31 @@ const priceForm = document.querySelector('#price-form');
 const currency = new Intl.NumberFormat('sk-SK', { style: 'currency', currency: 'EUR' });
 let books = [];
 let editingId = null;
+let loading;
+let searchTimer;
 
 function renderBooks() {
-    const term = search.value.trim().toLocaleLowerCase('sk');
-    const visible = books.filter(book =>
-        [book.nazov, book.autor].some(value => String(value ?? '').toLocaleLowerCase('sk').includes(term)));
-    count.textContent = `Zobrazené: ${visible.length} z ${books.length}`;
+    count.textContent = `Počet kníh: ${books.length}`;
+    const headers = document.querySelectorAll('.book-table th');
+    const sortedIndex = ['id', 'nazov', 'autor', 'rok', 'cena'].indexOf(sortColumn.value);
+    headers.forEach((header, index) => {
+        if (index === sortedIndex) header.setAttribute('aria-sort', sortDirection.value === 'DESC' ? 'descending' : 'ascending');
+        else header.removeAttribute('aria-sort');
+    });
     rows.replaceChildren();
 
-    if (!visible.length) {
+    if (!books.length) {
         const row = rows.insertRow();
         row.setAttribute('role', 'row');
         const cell = row.insertCell();
         cell.setAttribute('role', 'cell');
         cell.colSpan = 6;
         cell.className = 'empty';
-        cell.textContent = term ? 'Vyhľadávaniu nezodpovedá žiadna kniha.' : 'V katalógu zatiaľ nie sú knihy.';
+        cell.textContent = search.value.trim() ? 'Vyhľadávaniu nezodpovedá žiadna kniha.' : 'V katalógu zatiaľ nie sú knihy.';
         return;
     }
 
-    for (const book of visible) {
+    for (const book of books) {
         const row = rows.insertRow();
         row.setAttribute('role', 'row');
         const values = [book.id, book.nazov, book.autor, book.rok ?? '—',
@@ -55,18 +62,26 @@ function renderBooks() {
 }
 
 async function loadBooks(message = '') {
+    clearTimeout(searchTimer);
+    loading?.abort();
+    const controller = new AbortController();
+    loading = controller;
     status.textContent = 'Načítavam knihy…';
     status.classList.remove('error');
     retry.hidden = true;
     addBook.disabled = true;
     raisePrice.disabled = true;
     try {
-        books = await requestCatalog('/api/knihy');
+        const params = new URLSearchParams({ hladat: search.value, zoradit: sortColumn.value, smer: sortDirection.value });
+        const result = await requestCatalog(`/api/knihy?${params}`, 'GET', undefined, controller.signal);
+        if (loading !== controller) return;
+        books = result;
         renderBooks();
         addBook.disabled = false;
-        raisePrice.disabled = !books.some(book => Number(book.cena) > 0);
+        raisePrice.disabled = false;
         status.textContent = message;
     } catch (error) {
+        if (error.name === 'AbortError' || loading !== controller) return;
         status.textContent = message ? `${message} Zoznam sa nepodarilo obnoviť.` : error.message;
         status.classList.add('error');
         retry.hidden = false;
@@ -136,7 +151,19 @@ for (const dialog of [bookDialog, priceDialog]) {
     });
 }
 
-search.addEventListener('input', renderBooks);
+search.addEventListener('input', () => {
+    clearTimeout(searchTimer);
+    loading?.abort();
+    searchTimer = setTimeout(() => loadBooks(), 180);
+});
+sortColumn.addEventListener('change', () => loadBooks());
+sortDirection.addEventListener('change', () => loadBooks());
+document.querySelector('#resetFilterBtn').addEventListener('click', () => {
+    search.value = '';
+    sortColumn.value = 'id';
+    sortDirection.value = 'ASC';
+    loadBooks();
+});
 retry.addEventListener('click', () => loadBooks());
 addBook.addEventListener('click', () => openBook());
 raisePrice.addEventListener('click', () => {

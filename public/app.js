@@ -1,7 +1,7 @@
 'use strict';
 
-async function requestCatalog(url, method = 'GET', data) {
-    const options = { method };
+async function requestCatalog(url, method = 'GET', data, signal) {
+    const options = { method, signal };
     if (data !== undefined) {
         options.headers = { 'Content-Type': 'application/json' };
         options.body = JSON.stringify(data);

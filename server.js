@@ -48,11 +48,27 @@ async function bookSchema() {
 }
 
 app.get('/api/knihy', async (req, res) => {
+    if (req.query.hladat !== undefined && typeof req.query.hladat !== 'string') {
+        return res.status(400).send('Neplatný vyhľadávací výraz.');
+    }
+    const hladat = (req.query.hladat || '').trim();
+    if (hladat.length > 255) return res.status(400).send('Vyhľadávací výraz je príliš dlhý.');
     const relational = await bookSchema() === 'relational';
-    const sql = relational
-        ? 'SELECT k.id, k.nazov, a.meno AS autor, k.rok_vydania AS rok, k.cena FROM knihy k JOIN autori a ON a.id = k.autor_id ORDER BY k.id'
-        : 'SELECT id, nazov, autor, rok, cena FROM knihy ORDER BY id';
-    const [rows] = await db.query(sql);
+    const columns = relational
+        ? { id: 'k.id', nazov: 'k.nazov', autor: 'a.meno', rok: 'k.rok_vydania', cena: 'k.cena' }
+        : { id: 'id', nazov: 'nazov', autor: 'autor', rok: 'rok', cena: 'cena' };
+    const stlpec = Object.hasOwn(columns, req.query.zoradit) ? columns[req.query.zoradit] : columns.id;
+    const smer = req.query.smer === 'DESC' ? 'DESC' : 'ASC';
+    let sql = relational
+        ? 'SELECT k.id, k.nazov, a.meno AS autor, k.rok_vydania AS rok, k.cena FROM knihy k JOIN autori a ON a.id = k.autor_id'
+        : 'SELECT id, nazov, autor, rok, cena FROM knihy';
+    const parameters = [];
+    if (hladat) {
+        sql += ` WHERE ${columns.nazov} LIKE ? OR ${columns.autor} LIKE ?`;
+        parameters.push(`%${hladat}%`, `%${hladat}%`);
+    }
+    sql += ` ORDER BY ${stlpec} ${smer}, ${columns.id} ASC`;
+    const [rows] = await db.execute(sql, parameters);
     res.json(rows);
 });
 
