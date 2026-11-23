@@ -1,6 +1,8 @@
 const express = require('express');
 const mysql = require('mysql2/promise');
 const path = require('node:path');
+const bcrypt = require('bcryptjs');
+const { rateLimit } = require('express-rate-limit');
 
 const app = express();
 const db = mysql.createPool({
@@ -57,7 +59,8 @@ app.get('/api/knihy', async (req, res) => {
     const columns = relational
         ? { id: 'k.id', nazov: 'k.nazov', autor: 'a.meno', rok: 'k.rok_vydania', cena: 'k.cena' }
         : { id: 'id', nazov: 'nazov', autor: 'autor', rok: 'rok', cena: 'cena' };
-    const stlpec = Object.hasOwn(columns, req.query.zoradit) ? columns[req.query.zoradit] : columns.id;
+    const stlpec = typeof req.query.zoradit === 'string' && Object.hasOwn(columns, req.query.zoradit)
+        ? columns[req.query.zoradit] : columns.id;
     const smer = req.query.smer === 'DESC' ? 'DESC' : 'ASC';
     let sql = relational
         ? 'SELECT k.id, k.nazov, a.meno AS autor, k.rok_vydania AS rok, k.cena FROM knihy k JOIN autori a ON a.id = k.autor_id'
@@ -179,6 +182,71 @@ app.patch('/api/knihy/zvysenie-ceny', async (req, res) => {
     res.json({ pocet: result.affectedRows });
 });
 
+const credentialLimit = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 60,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    handler: (req, res) => res.status(429).json({ sprava: 'Príliš veľa pokusov. Skúste znova o 15 minút.' }),
+});
+
+function readEmail(value) {
+    if (typeof value !== 'string') return null;
+    const email = value.trim().toLowerCase();
+    return email.length <= 150 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : null;
+}
+
+app.get('/api/pouzivatelia', async (req, res) => {
+    const [users] = await db.execute('SELECT id, meno, email FROM pouzivatelia ORDER BY id ASC');
+    res.json(users);
+});
+
+app.post('/api/pouzivatelia', credentialLimit, async (req, res) => {
+    const meno = typeof req.body?.meno === 'string' ? req.body.meno.trim() : '';
+    const email = readEmail(req.body?.email);
+    const heslo = req.body?.heslo;
+    if (!meno || meno.length > 100 || !email) {
+        return res.status(400).send('Vyplňte meno (najviac 100 znakov) a platný e-mail.');
+    }
+    if (typeof heslo !== 'string' || heslo.length < 6 || Buffer.byteLength(heslo, 'utf8') > 72) {
+        return res.status(400).send('Heslo musí mať aspoň 6 znakov a najviac 72 bajtov v UTF-8.');
+    }
+    const hesloHash = await bcrypt.hash(heslo, 10);
+    try {
+        await db.execute('INSERT INTO pouzivatelia (meno, email, heslo_hash) VALUES (?, ?, ?)', [meno, email, hesloHash]);
+    } catch (error) {
+        if (error.code === 'ER_DUP_ENTRY') return res.status(409).send('Používateľ s týmto e-mailom už existuje.');
+        throw error;
+    }
+    res.status(201).send('Používateľ bol úspešne zaregistrovaný.');
+});
+
+app.delete('/api/pouzivatelia/:id', async (req, res) => {
+    const id = Number(req.params.id);
+    if (!/^[1-9]\d*$/.test(req.params.id) || id > 2147483647) {
+        return res.status(400).send('Neplatné ID používateľa.');
+    }
+    const [result] = await db.execute('DELETE FROM pouzivatelia WHERE id = ?', [id]);
+    if (!result.affectedRows) return res.status(404).send('Používateľ sa nenašiel.');
+    res.send('Používateľ vymazaný.');
+});
+
+app.post('/api/prihlasenie', credentialLimit, async (req, res) => {
+    const email = readEmail(req.body?.email);
+    const heslo = req.body?.heslo;
+    if (!email || typeof heslo !== 'string' || !heslo || Buffer.byteLength(heslo, 'utf8') > 72) {
+        return res.status(400).json({ sprava: 'Zadajte platný e-mail a heslo (najviac 72 bajtov v UTF-8).' });
+    }
+    const [[user]] = await db.execute('SELECT id, meno, email, heslo_hash FROM pouzivatelia WHERE email = ?', [email]);
+    if (!user || !await bcrypt.compare(heslo, user.heslo_hash)) {
+        return res.status(401).json({ sprava: 'Nesprávny e-mail alebo heslo.' });
+    }
+    res.json({
+        sprava: 'Prihlásenie úspešné.',
+        pouzivatel: { id: user.id, meno: user.meno, email: user.email },
+    });
+});
+
 app.use('/api', (req, res) => res.status(404).send('API cesta sa nenašla.'));
 app.use(express.static(path.join(__dirname, 'public'), { index: 'knihy.html' }));
 
@@ -189,16 +257,18 @@ app.use((req, res) => {
 
 app.use((error, req, res, next) => {
     if (res.headersSent) return next(error);
-    if (error.type === 'entity.parse.failed') return res.status(400).send('Neplatný JSON.');
-    if (error.status === 413) return res.status(413).send('Požiadavka je príliš veľká.');
-    if (error.status === 503) return res.status(503).send(error.message);
-    if (error.code === 'ER_WARN_DATA_OUT_OF_RANGE') return res.status(409).send('Výsledná cena je príliš vysoká.');
-    if (['ECONNREFUSED', 'ETIMEDOUT', 'ER_BAD_DB_ERROR', 'ER_NO_SUCH_TABLE', 'ER_ACCESS_DENIED_ERROR'].includes(error.code)) {
+    const fail = (status, sprava) => req.path === '/api/prihlasenie'
+        ? res.status(status).json({ sprava }) : res.status(status).send(sprava);
+    if (error.type === 'entity.parse.failed') return fail(400, 'Neplatný JSON.');
+    if (error.status === 413) return fail(413, 'Požiadavka je príliš veľká.');
+    if (error.status === 503) return fail(503, error.message);
+    if (error.code === 'ER_WARN_DATA_OUT_OF_RANGE') return fail(409, 'Výsledná cena je príliš vysoká.');
+    if (['ECONNREFUSED', 'ETIMEDOUT', 'ER_BAD_DB_ERROR', 'ER_NO_SUCH_TABLE', 'ER_ACCESS_DENIED_ERROR', 'ER_TABLEACCESS_DENIED_ERROR'].includes(error.code)) {
         console.error('Databáza:', error.code);
-        return res.status(503).send('Katalóg sa nemôže pripojiť k databáze. Skontrolujte nastavenie a skúste znova.');
+        return fail(503, 'Katalóg sa nemôže pripojiť k databáze. Skontrolujte nastavenie a skúste znova.');
     }
     console.error(error.code || error.name);
-    res.status(500).send('Operáciu sa nepodarilo dokončiť.');
+    fail(500, 'Operáciu sa nepodarilo dokončiť.');
 });
 
 const port = Number(process.env.PORT || 3000);
