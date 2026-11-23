@@ -11,6 +11,7 @@ let selectedUser;
 let loadingUsers;
 
 async function loadUsers(message = '') {
+    if (!getCurrentUser()) return;
     loadingUsers?.abort();
     const controller = new AbortController();
     loadingUsers = controller;
@@ -96,8 +97,7 @@ deleteForm.addEventListener('submit', async event => {
     try {
         const message = await requestCatalog(`/api/pouzivatelia/${user.id}`, 'DELETE');
         if (getCurrentUser()?.id === user.id) {
-            sessionStorage.removeItem('prihlasenyPouzivatel');
-            renderLoginStatus();
+            setCurrentUser(null);
         }
         deleteDialog.close();
         await loadUsers(message);
@@ -113,4 +113,18 @@ deleteDialog.addEventListener('cancel', event => {
     if (deleteForm.querySelector('[type="submit"]').disabled) event.preventDefault();
 });
 usersRetry.addEventListener('click', () => loadUsers());
-loadUsers();
+function updateUsersAccess() {
+    const allowed = !!getCurrentUser();
+    const wasAllowed = !document.querySelector('#users-content').hidden;
+    document.querySelector('#users-content').hidden = !allowed;
+    document.querySelector('#users-access-notice').hidden = allowed;
+    if (allowed && !wasAllowed) loadUsers();
+    else if (!allowed) {
+        loadingUsers?.abort();
+        usersRows.replaceChildren();
+        deleteDialog.close();
+    }
+}
+
+document.addEventListener('authchange', updateUsersAccess);
+authenticationReady.then(updateUsersAccess);

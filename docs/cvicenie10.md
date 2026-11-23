@@ -16,7 +16,7 @@
 | Prihlasovaci formular a odhlasenie | `public/prihlasenie.html`, `public/prihlasenie.js`; kluc `prihlasenyPouzivatel` v `sessionStorage` |
 | Spolocna navigacia a bonus | `public/topbar.html`, `public/app.js`; meno prihlaseneho pouzivatela aj v katalogu |
 
-Prihlasenie plni model zo zadania: overenie hesla a stav v danej karte prehliadaca. Stav v `sessionStorage` nie je dokazom opravnenia na serveri; toto cvicenie nezavadza roly ani serverove relacie.
+Prihlasenie uchovava verejny profil v `sessionStorage` podla zadania a navyse vytvara serverovu session. Host moze citat katalog; zapisy do knih a sprava pouzivatelov vyzaduju platnu session. Novy ucet vytvara uz prihlaseny pouzivatel. Samostatne roly ani e-mailove pozvanky sa nezavadzaju.
 
 ## Vykonane kontroly 23. 11. 2026
 
@@ -30,19 +30,6 @@ Prihlasenie plni model zo zadania: overenie hesla a stav v danej karte prehliada
 - Povodnych pat knih zostalo po skusani nezmenenych. Testy uprav cien prebiehali v docasnych databazach.
 - Katalog bol nasledne rozsireny o 12 knih s autormi, rokmi a cenami. Aktualny export obsahuje 17 knih a 11 autorov; povodne knihy a pouzivatelia zostali zachovani.
 - Dodatocna kontrola podla pripomienok: samostatny PATCH ceny, pole `#cena`, zobrazenie ceny v tabulke a PUT uprava knihy. Integracne testy overuju aj zachovanie ostatnych udajov pri PATCH, nulovu cenu, opakovane ulozenie rovnakej ceny a chyby 400/404.
+- Overenie pristupu: host nema tlacidla na zmeny ani stlpec Akcia, no vyhladavanie a zoradovanie funguju. API zapis vrati `401` aj pri podvrhnutom profile v `sessionStorage`. Po prihlaseni sa ovladanie zobrazi; odhlasenie alebo odstranenie uctu zrusi pristup. Cookie je HttpOnly a SameSite=Lax. Posledny ucet sa neda vymazat.
 
-Snimky overenia: [katalog](screenshots/katalog.png), [pouzivatelia](screenshots/pouzivatelia.png), [bcrypt hashe v phpMyAdmin](screenshots/phpmyadmin.png).
-
-## Kontrolne otazky
-
-**Preco whitelist pri ORDER BY?** Nazov stlpca je sucast SQL syntaxe, nemozno ho bezpecne dosadit ako beznu hodnotu cez `?`. Whitelist dovoli len zname nazvy; cudzi SQL fragment sa do dopytu nedostane. Hladany text naopak odovzdavame cez parametre.
-
-**Sifrovanie a hashovanie:** Sifrovanie mozno s klucom obratit a ziskat povodny text. Pri hashovani hesla povodne heslo neobnovujeme: pomocou bcrypt overujeme zhodu zadanej hodnoty s ulozenym hashom.
-
-**Preco su hashe rovnakych hesiel rozdielne?** Bcrypt vytvara pri kazdom `hash()` nahodnu sol. Sol aj nastavenie narocnosti su obsiahnute vo vyslednom hashi; `compare()` ich pouzije pri overeni. Cost factor 10 znamena exponencialnu narocnost zalozenu na hodnote 2¹⁰, nie iba desat jednoduchych iteracii.
-
-**Preco nie SELECT * pri zozname pouzivatelov?** Zoznam potrebuje iba `id`, `meno` a `email`. `SELECT *` by zbytocne prenasal aj citlivy `heslo_hash` do prehliadaca.
-
-**Preco rovnaka chyba pri zlom hesle a neznamom e-maile?** Odpoved neprezradi, ci dany e-mail patri registrovanemu uctu.
-
-**Preco neukladame node_modules do Gitu?** Zavislosti sa daju obnovit cez `npm ci` podla `package-lock.json`. Do Gitu patria deklaracie a uzamknute verzie, nie tisice vygenerovanych suborov zavislych od prostredia.
+Snimky overenia: [katalog pre hosta](screenshots/katalog.png), [sprava katalogu](screenshots/katalog-sprava.png), [pouzivatelia](screenshots/pouzivatelia.png), [bcrypt hashe v phpMyAdmin](screenshots/phpmyadmin.png).

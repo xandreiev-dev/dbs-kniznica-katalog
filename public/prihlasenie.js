@@ -3,6 +3,7 @@
 const loginForm = document.querySelector('#prihlasenieForm');
 const loginResult = document.querySelector('#vysledok');
 const loginMessage = document.querySelector('#login-message');
+loginForm.querySelector('[type="submit"]').disabled = true;
 
 function showLoginState() {
     const user = getCurrentUser();
@@ -23,7 +24,7 @@ loginForm.addEventListener('submit', async event => {
     try {
         const credentials = Object.fromEntries(new FormData(loginForm));
         const result = await requestCatalog('/api/prihlasenie', 'POST', credentials);
-        sessionStorage.setItem('prihlasenyPouzivatel', JSON.stringify(result.pouzivatel));
+        setCurrentUser(result.pouzivatel);
         loginForm.reset();
         showLoginState();
         loginMessage.textContent = result.sprava;
@@ -38,13 +39,27 @@ loginForm.addEventListener('submit', async event => {
     }
 });
 
-document.querySelector('#odhlasitBtn').addEventListener('click', () => {
-    sessionStorage.removeItem('prihlasenyPouzivatel');
-    showLoginState();
-    loginMessage.classList.remove('error');
-    loginMessage.classList.add('success');
-    loginMessage.textContent = 'Boli ste odhlaseny.';
-    document.querySelector('#email').focus();
+document.querySelector('#odhlasitBtn').addEventListener('click', async () => {
+    const button = document.querySelector('#odhlasitBtn');
+    button.disabled = true;
+    try {
+        const result = await requestCatalog('/api/odhlasenie', 'POST');
+        setCurrentUser(null);
+        showLoginState();
+        loginMessage.classList.remove('error');
+        loginMessage.classList.add('success');
+        loginMessage.textContent = result.sprava;
+        document.querySelector('#email').focus();
+    } catch (error) {
+        loginMessage.classList.add('error');
+        loginMessage.textContent = error.message;
+    } finally {
+        button.disabled = false;
+    }
 });
 
-showLoginState();
+document.addEventListener('authchange', showLoginState);
+authenticationReady.then(() => {
+    showLoginState();
+    loginForm.querySelector('[type="submit"]').disabled = false;
+});

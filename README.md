@@ -16,6 +16,7 @@ Webova aplikacia v slovencine na spravu knih: HTML, CSS a JavaScript v prehliada
 - Rozhranie pre pocitac aj mobil, klavesnicove ovladanie a hlasenia chyb pripojenia.
 - Registracia, zoznam a odstranenie pouzivatelov s potvrdenim. Hesla sa ukladaju iba ako bcrypt hashe s cost factor 10.
 - Overenie prihlasovacich udajov, odhlasenie a meno prihlaseneho pouzivatela v spolocnej navigacii. Profil bez hesla sa uchovava v `sessionStorage` danej karty.
+- Host vidi katalog, vyhladavanie a zoradovanie. Pridavanie, uprava, ceny a sprava pouzivatelov vyzaduju prihlasenie; opravnenie kontroluje server.
 
 ## Subory
 
@@ -33,7 +34,7 @@ public/
 export-db/kniznica_db.sql     Export schemy aj aktualnych udajov databazy
 migrations/010-pouzivatelia.sql  Pridanie tabulky do existujucej databazy
 test/cvicenie10.test.js       Integracne testy API na docasnych databazach
-docs/cvicenie10.md            Splnene ulohy, overenie a kontrolne otazky
+docs/cvicenie10.md            Splnene ulohy a overenie
 .env.example                 Vzor konfiguracie bez hesiel
 package.json
 package-lock.json
@@ -57,7 +58,7 @@ mysql -h 127.0.0.1 -P 3306 -u root -p < export-db/kniznica_db.sql
 
 Port a pouzivatela prisposobte svojmu serveru; heslo zadate po vyzve. V PowerShell pouzite radsej import cez phpMyAdmin.
 
-Ak uz mate databazu z predchadzajuceho cvicenia, neimportujte cely export druhykrat. Po vybere svojej databazy v phpMyAdmin spustite iba [migrations/010-pouzivatelia.sql](migrations/010-pouzivatelia.sql). Prida tabulku pouzivatelov bez zmeny existujucich knih.
+Ak uz mate databazu z predchadzajuceho cvicenia, neimportujte cely export druhykrat. Po vybere svojej databazy v phpMyAdmin spustite iba [migrations/010-pouzivatelia.sql](migrations/010-pouzivatelia.sql). Prida tabulku pouzivatelov bez zmeny existujucich knih. Pre prihlasenie uz musi existovat aspon jeden pouzivatel s bcrypt heslom. Pri prvom spusteni v novom prostredi pouzite kompletny export s pripravenymi testovacimi uctami.
 
 ### 2. Konfiguracia
 
@@ -76,6 +77,7 @@ DB_USER=root
 DB_PASSWORD=
 DB_NAME=kniznica_db
 PORT=3000
+SESSION_SECRET=
 ```
 
 | Premenna | Vyznam |
@@ -86,6 +88,7 @@ PORT=3000
 | `DB_PASSWORD` | Heslo databazoveho pouzivatela |
 | `DB_NAME` | Nazov importovanej databazy |
 | `PORT` | Port webovej aplikacie |
+| `SESSION_SECRET` | Sukromny nahodny kluc na podpis session cookie; pri prazdnej hodnote sa vygeneruje pri starte |
 
 Vzorka je pre lokalne vyvojove prostredie. Pri nastavenom hesle alebo inom porte hodnoty zmente. Aplikacii stacia opravnenia `SELECT`, `INSERT` a `UPDATE` na tabulky `autori` a `knihy`, plus `SELECT`, `INSERT` a `DELETE` na `pouzivatelia`. Pri pouziti obmedzeneho uctu doplnte prava na novu tabulku. Import vykonajte uctom s pravom vytvorit databazu a tabulky. `.env` je v `.gitignore` a patri iba na vas pocitac.
 
@@ -102,7 +105,15 @@ Otvorte **http://127.0.0.1:3000/** alebo adresu vypisanu v terminali, ak ste zme
 
 Navigacia prepina katalog (`/knihy.html`), pouzivatelov (`/pouzivatelia.html`) a prihlasenie (`/prihlasenie.html`). V exporte su testovacie ucty `adam.kovac@example.com` a `nina.horvathova@example.com` s rovnakym skusobnym heslom **`tajne123`**, podla cvicenia na porovnanie bcrypt soli. Nepouzivajte ich na skutocne osobne udaje.
 
-Prihlasenie zodpoveda zadaniu: overi heslo a ulozi verejny profil do `sessionStorage`. Toto nie je serverova relacia ani riadenie opravneni. API na spravu udajov je v lokalnom cviceni dostupne aj bez prihlasenia; aplikacia nie je pripravena na verejne produkcne nasadenie. Hesla ani hashe sa do `sessionStorage` neukladaju.
+### Pristup do katalogu
+
+Bez prihlasenia su dostupne knihy, vyhladavanie a zoradovanie. Tlacidla Pridat knihu, Zvysit ceny, Upravit a Zmenit cenu aj stlpec Akcia sa zobrazia az po prihlaseni. Host vidi odkaz **Pre upravu katalogu sa prihlaste.**
+
+Novy pristup vytvori existujuci prihlaseny pouzivatel na stranke Pouzivatelia: vyplni meno, e-mail a heslo a prihlasovacie udaje odovzda novemu pouzivatelovi. Verejna samoregistracia nie je dostupna. Tato jednoducha verzia nema e-mailove pozvanky ani oddelene roly; kazdy takto vytvoreny ucet moze spravovat katalog a pouzivatelov. Posledny ucet nie je mozne vymazat.
+
+Po overeni hesla server vytvori session. Cookie `kniznica.sid` je podpisana, `HttpOnly`, `SameSite=Lax` a plati dve hodiny. `sessionStorage` obsahuje len verejny profil; server ho nepouziva ako dokaz pristupu. GET `/api/prihlasenie` obnovuje aktualny stav pri nacitani stranky a navrate do karty. Pri odhlaseni sa serverova session zrusi, pri odstraneni uctu sa jeho dalsie poziadavky zamietnu.
+
+Session su v pamati jedneho lokalneho Node.js procesu; po restarte sa treba prihlasit znova. Aplikacia zostava urcena na lokalne cvicenie. Pri `NODE_ENV=production` sa cookie posiela iba cez HTTPS; verejne nasadenie by vyzadovalo aj trvale ulozisko session a nahradenie testovacich uctov. Kluc `SESSION_SECRET` patri iba do ignorovaneho `.env`.
 
 ## Databaza
 
@@ -132,6 +143,10 @@ Tabulky pouzivaju InnoDB a UTF-8 (`utf8mb4`). Zmena ID autora sa prenasa cez `ON
 | `POST` | `/api/pouzivatelia` | `{ "meno": "Jan Novak", "email": "jan@example.com", "heslo": "tajne123" }`; odpoved `201` |
 | `DELETE` | `/api/pouzivatelia/:id` | Odstrani pouzivatela podla ID; odpoved `200`, pri neexistujucom ID `404` |
 | `POST` | `/api/prihlasenie` | `{ "email": "jan@example.com", "heslo": "tajne123" }`; odpoved `{ "sprava": "...", "pouzivatel": { "id": 1, "meno": "...", "email": "..." } }` |
+| `GET` | `/api/prihlasenie` | Aktualny verejny profil `{ "pouzivatel": ... }`, pre hosta `{ "pouzivatel": null }` |
+| `POST` | `/api/odhlasenie` | Zrusi serverovu session a odstrani cookie |
+
+GET `/api/knihy`, stav prihlasenia a prihlasovaci formular su verejne. Vsetky zapisy do knih a cely endpoint `/api/pouzivatelia` vyzaduju platnu session; host dostane `401`. Pri zapisoch z cudzieho weboveho povodu server vrati `403`.
 
 Priklad filtrovania: `/api/knihy?hladat=Danylo&zoradit=cena&smer=DESC`. Platne stlpce su `id`, `nazov`, `autor`, `rok`, `cena`; neplatny nazov pouzije `id`. Smer `DESC` radi zostupne, inak sa pouzije `ASC`. Vyhladavanie pouziva parametre `?`, stlpec sa vybera vyhradne z whitelistu. Nastavenia filtra a poradia zostanu aktivne po uprave knihy aj po zvyseni cien.
 
@@ -147,7 +162,7 @@ Neplatne udaje vracaju `400`, neexistujuca kniha alebo cesta `404`, nejednoznacn
 
 1. Otvorte katalog a skontrolujte 17 importovanych knih.
 2. Vyhladajte knihu a vyhladavanie vymazte.
-3. Pridajte knihu, obnovte stranku a overte, ze zostala ulozena.
+3. Prihlaste sa testovacim uctom. Pridajte knihu, obnovte stranku a overte, ze zostala ulozena.
 4. Kliknite na **Upravit**, zmente nazov, autora alebo rok a ulozte cez `PUT`. Tlacidlo **Zmenit cenu** otvori samostatny formular `#cena` a ulozi cenu cez `PATCH`; filter aj poradie zostanu zachovane.
 5. Potvrdte zvysenie cien a overte cenu aj po obnoveni stranky. Tato akcia realne meni databazu.
 6. Otvorte `/neexistuje`: zobrazi sa vlastna stranka s HTTP stavom `404` a odkazom spat.

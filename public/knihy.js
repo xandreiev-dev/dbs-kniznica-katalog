@@ -37,7 +37,7 @@ function renderBooks() {
         row.setAttribute('role', 'row');
         const cell = row.insertCell();
         cell.setAttribute('role', 'cell');
-        cell.colSpan = 6;
+        cell.colSpan = getCurrentUser() ? 6 : 5;
         cell.className = 'empty';
         cell.textContent = search.value.trim() ? 'Vyhladavaniu nezodpoveda ziadna kniha.' : 'V katalogu zatial nie su knihy.';
         return;
@@ -55,6 +55,7 @@ function renderBooks() {
         const price = row.insertCell();
         price.setAttribute('role', 'cell');
         price.textContent = kniha.cena == null ? '—' : currency.format(Number(kniha.cena));
+        if (!getCurrentUser()) continue;
         const edit = document.createElement('button');
         edit.type = 'button';
         edit.textContent = 'Upravit';
@@ -103,6 +104,7 @@ async function loadBooks(message = '') {
 }
 
 function openBook(book) {
+    if (!getCurrentUser()) return;
     editingId = book?.id ?? null;
     bookForm.reset();
     document.querySelector('#book-heading').textContent = book ? 'Upravit knihu' : 'Pridat knihu';
@@ -122,6 +124,7 @@ function openBook(book) {
 }
 
 function openBookPrice(kniha) {
+    if (!getCurrentUser()) return;
     pricingId = kniha.id;
     bookPriceForm.reset();
     document.querySelector('#book-price-title').textContent = kniha.nazov;
@@ -206,4 +209,19 @@ raisePrice.addEventListener('click', () => {
     priceDialog.showModal();
 });
 
+function updateBookAccess() {
+    const canEdit = !!getCurrentUser();
+    addBook.hidden = !canEdit;
+    raisePrice.hidden = !canEdit;
+    document.querySelector('#book-actions-heading').hidden = !canEdit;
+    document.querySelector('#guest-notice').hidden = canEdit;
+    document.querySelector('#editor-description').hidden = !canEdit;
+    if (!canEdit) {
+        for (const dialog of [bookDialog, bookPriceDialog, priceDialog]) dialog.close();
+    }
+    renderBooks();
+}
+
+document.addEventListener('authchange', updateBookAccess);
+updateBookAccess();
 loadBooks();
