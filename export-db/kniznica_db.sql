@@ -51,6 +51,24 @@ INSERT INTO `knihy` VALUES
 (4,'Krasny vecer',4,2013,45.00),
 (5,'Biela noc',1,2022,220.00);
 /*!40000 ALTER TABLE `knihy` ENABLE KEYS */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `pouzivatelia` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `meno` varchar(100) NOT NULL,
+  `email` varchar(150) NOT NULL,
+  `heslo_hash` varchar(255) NOT NULL,
+  `vytvoreny` timestamp NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `email` (`email`)
+) ENGINE=InnoDB AUTO_INCREMENT=4 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+/*!40000 ALTER TABLE `pouzivatelia` DISABLE KEYS */;
+INSERT INTO `pouzivatelia` VALUES
+(1,'Adam Ukážka','adam.ukazka@example.com','$2b$10$HSgylDVJ.l.JhpYy5h6Rve14ztnOezfRDy.onriuziWsQwiUuB0Me','2026-11-23 09:18:57'),
+(2,'Nina Ukážka','nina.ukazka@example.com','$2b$10$S6puHdH17IIdXaJj9I4BpeLMDqNW4KikLPaX3FNVttIZQ2m6ZNlaS','2026-11-23 09:18:57');
+/*!40000 ALTER TABLE `pouzivatelia` ENABLE KEYS */;
 /*!40103 SET TIME_ZONE=@OLD_TIME_ZONE */;
 
 /*!40101 SET SQL_MODE=@OLD_SQL_MODE */;

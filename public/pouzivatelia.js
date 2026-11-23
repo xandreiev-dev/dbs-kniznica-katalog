@@ -8,13 +8,18 @@ const usersRetry = document.querySelector('#users-retry');
 const deleteDialog = document.querySelector('#delete-dialog');
 const deleteForm = document.querySelector('#delete-form');
 let selectedUser;
+let loadingUsers;
 
 async function loadUsers(message = '') {
+    loadingUsers?.abort();
+    const controller = new AbortController();
+    loadingUsers = controller;
     usersRetry.hidden = true;
     usersStatus.textContent = 'Načítavam používateľov…';
     usersStatus.classList.remove('error');
     try {
-        const users = await requestCatalog('/api/pouzivatelia');
+        const users = await requestCatalog('/api/pouzivatelia', 'GET', undefined, controller.signal);
+        if (loadingUsers !== controller) return;
         document.querySelector('#users-count').textContent = `Počet používateľov: ${users.length}`;
         usersRows.replaceChildren();
         for (const user of users) {
@@ -45,12 +50,14 @@ async function loadUsers(message = '') {
             const row = usersRows.insertRow();
             row.setAttribute('role', 'row');
             const empty = row.insertCell();
+            empty.setAttribute('role', 'cell');
             empty.colSpan = 4;
             empty.className = 'empty';
             empty.textContent = 'Zatiaľ nie sú zaregistrovaní žiadni používatelia.';
         }
         usersStatus.textContent = message;
     } catch (error) {
+        if (error.name === 'AbortError' || loadingUsers !== controller) return;
         usersStatus.textContent = message ? `${message} Zoznam sa nepodarilo obnoviť.` : error.message;
         usersStatus.classList.add('error');
         usersRetry.hidden = false;
