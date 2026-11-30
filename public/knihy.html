@@ -12,7 +12,8 @@
     <header class="topbar" id="topbar">
         <nav class="container fallback-nav" aria-label="Hlavna navigacia">
             <a href="/knihy.html">Kniznica</a>
-            <a href="/pouzivatelia.html" data-members-only hidden>Pouzivatelia</a>
+            <a href="/pouzivatelia.html">Pouzivatelia</a>
+            <a href="/vystupy.html">Vystupy (SQL)</a>
             <a href="/prihlasenie.html">Prihlasenie</a>
         </nav>
     </header>
@@ -63,7 +64,9 @@
                 <table class="book-table" role="table">
                     <thead role="rowgroup"><tr role="row">
                         <th scope="col" role="columnheader">ID</th><th scope="col" role="columnheader">Nazov</th><th scope="col" role="columnheader">Autor</th>
-                        <th scope="col" role="columnheader">Rok</th><th scope="col" role="columnheader">Cena</th><th scope="col" role="columnheader" id="book-actions-heading" hidden>Akcia</th>
+                        <th scope="col" role="columnheader">Rok</th><th scope="col" role="columnheader">Cena</th>
+                        <th scope="col" role="columnheader">Na sklade</th><th scope="col" role="columnheader">Kategoria</th>
+                        <th scope="col" role="columnheader" id="book-actions-heading" hidden>Akcia</th>
                     </tr></thead>
                     <tbody id="book-rows" role="rowgroup"></tbody>
                 </table>

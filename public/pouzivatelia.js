@@ -11,7 +11,6 @@ let selectedUser;
 let loadingUsers;
 
 async function loadUsers(message = '') {
-    if (!getCurrentUser()) return;
     loadingUsers?.abort();
     const controller = new AbortController();
     loadingUsers = controller;
@@ -73,8 +72,15 @@ usersForm.addEventListener('submit', async event => {
     userMessage.classList.remove('error', 'success');
     userMessage.textContent = '';
     try {
-        const user = Object.fromEntries(new FormData(usersForm));
-        userMessage.textContent = await requestCatalog('/api/pouzivatelia', 'POST', user);
+        const novyPouzivatel = Object.fromEntries(new FormData(usersForm));
+        const odpoved = await fetch('/api/pouzivatelia', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(novyPouzivatel),
+        });
+        const text = await odpoved.text();
+        if (!odpoved.ok) throw new Error(text || 'Registracia zlyhala.');
+        userMessage.textContent = text;
         userMessage.classList.add('success');
         usersForm.reset();
         await loadUsers();
@@ -95,7 +101,9 @@ deleteForm.addEventListener('submit', async event => {
     buttons.forEach(button => { button.disabled = true; });
     document.querySelector('#delete-error').textContent = '';
     try {
-        const message = await requestCatalog(`/api/pouzivatelia/${user.id}`, 'DELETE');
+        const odpoved = await fetch(`/api/pouzivatelia/${user.id}`, { method: 'DELETE' });
+        const message = await odpoved.text();
+        if (!odpoved.ok) throw new Error(message || 'Vymazanie zlyhalo.');
         if (getCurrentUser()?.id === user.id) {
             setCurrentUser(null);
         }
@@ -113,18 +121,4 @@ deleteDialog.addEventListener('cancel', event => {
     if (deleteForm.querySelector('[type="submit"]').disabled) event.preventDefault();
 });
 usersRetry.addEventListener('click', () => loadUsers());
-function updateUsersAccess() {
-    const allowed = !!getCurrentUser();
-    const wasAllowed = !document.querySelector('#users-content').hidden;
-    document.querySelector('#users-content').hidden = !allowed;
-    document.querySelector('#users-access-notice').hidden = allowed;
-    if (allowed && !wasAllowed) loadUsers();
-    else if (!allowed) {
-        loadingUsers?.abort();
-        usersRows.replaceChildren();
-        deleteDialog.close();
-    }
-}
-
-document.addEventListener('authchange', updateUsersAccess);
-authenticationReady.then(updateUsersAccess);
+loadUsers();

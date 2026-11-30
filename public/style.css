@@ -7,7 +7,32 @@
     --accent-hover: #10383e;
     --border: #d8ddd8;
     --control: #7a8c8e;
+    --on-accent: #fff;
+    --button-hover: #e8efec;
+    --table-heading: #eef1eb;
+    --focus: #25706f;
+    --error: #9c271b;
+    --success: #245c3d;
 }
+
+body.dark-mode {
+    --paper: #17262e;
+    --surface: #20333c;
+    --text: #eef3ef;
+    --muted: #b6c9ce;
+    --accent: #9ac9c5;
+    --accent-hover: #b4ddd7;
+    --border: #40565f;
+    --control: #829a9f;
+    --on-accent: #143237;
+    --button-hover: #304953;
+    --table-heading: #2c444d;
+    --focus: #95d1cc;
+    --error: #ffb4a8;
+    --success: #a6d8b6;
+    color-scheme: dark;
+}
+body.dark-mode table { border-color: var(--border); }
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -26,7 +51,7 @@ body {
 .topbar nav a { display: inline-flex; align-items: center; min-height: 2.75rem; border-bottom: 2px solid transparent; }
 .topbar nav a:hover, .topbar nav a[aria-current="page"] { border-bottom-color: #c7d9c9; }
 .topbar .brand { margin-right: auto; }
-.session-user { font-size: .875rem; overflow-wrap: anywhere; padding-block: .5rem; }
+.session-user { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; font-size: .875rem; overflow-wrap: anywhere; padding-block: .5rem; }
 .fallback-nav { display: flex; align-items: center; gap: 1rem; min-height: 4.5rem; }
 .topbar :focus-visible { outline-color: #c7d9c9; }
 a { color: var(--accent); text-underline-offset: .2em; }
@@ -53,7 +78,7 @@ main { padding-bottom: 2.5rem; }
     padding: .45rem .8rem;
     border-radius: .3rem;
     background: var(--accent);
-    color: #fff;
+    color: var(--on-accent);
     font-weight: 600;
     text-decoration: none;
 }
@@ -82,20 +107,20 @@ button, input, select {
     background: var(--surface);
 }
 button { min-height: 2.75rem; padding: .45rem .8rem; font-weight: 600; cursor: pointer; }
-button:hover:not(:disabled) { background: #e8efec; }
-button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+button:hover:not(:disabled) { background: var(--button-hover); }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 button.primary:hover:not(:disabled) { background: var(--accent-hover); }
 button:disabled { opacity: .55; cursor: default; }
 label { display: block; font-size: .875rem; font-weight: 600; }
 input { display: block; width: 100%; min-height: 2.75rem; padding: .45rem .65rem; margin-top: .3rem; }
 select { display: block; width: 100%; min-height: 2.75rem; padding: .45rem .65rem; margin-top: .3rem; }
-:focus-visible { outline: 3px solid #25706f; outline-offset: 2px; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 
 .table-wrap { overflow-x: auto; }
 .table-wrap:focus-visible { outline-offset: -3px; }
 table { width: 100%; min-width: 40rem; border-collapse: collapse; text-align: left; }
 th, td { padding: .7rem 1rem; border-top: 1px solid var(--border); }
-th { color: var(--muted); font-size: .875rem; background: #eef1eb; }
+th { color: var(--muted); font-size: .875rem; background: var(--table-heading); }
 .book-table td:nth-child(2) { font-weight: 600; overflow-wrap: anywhere; }
 .book-table td:nth-child(3) { overflow-wrap: anywhere; }
 .book-table td:nth-child(1), .book-table td:nth-child(4), .book-table td:nth-child(5) { font-variant-numeric: tabular-nums; }
@@ -116,8 +141,8 @@ td.empty { padding: 1.5rem 1rem; color: var(--muted); text-align: left; }
     color: var(--muted);
     font-size: .875rem;
 }
-.error, dialog .error { color: #9c271b; }
-.success { color: #245c3d; }
+.error, dialog .error { color: var(--error); }
+.success { color: var(--success); }
 .hint { color: var(--muted); font-size: .875rem; }
 .users-layout { display: grid; grid-template-columns: minmax(0, 20rem) minmax(0, 1fr); gap: 1.5rem; align-items: start; }
 .form-panel { padding: 1.5rem; background: var(--surface); border: 1px solid var(--border); border-radius: .5rem; }
@@ -132,7 +157,7 @@ td.empty { padding: 1.5rem 1rem; color: var(--muted); text-align: left; }
 .users-table td:nth-child(2), .users-table td:nth-child(3) { overflow-wrap: anywhere; }
 .users-table td:nth-child(2) { font-weight: 600; }
 .users-table th:last-child { width: 7rem; }
-.danger-outline { color: #9c271b; border-color: #b27169; }
+.danger-outline { color: var(--error); border-color: var(--control); }
 button.danger { background: #9c271b; border-color: #9c271b; color: #fff; }
 button.danger:hover:not(:disabled) { background: #7c1e15; }
 dialog {
@@ -149,6 +174,17 @@ dialog form { display: grid; gap: 1rem; }
 dialog .error:empty { display: none; }
 .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
 .actions { display: flex; justify-content: end; gap: .5rem; flex-wrap: wrap; }
+.reports-title { font-size: clamp(2rem, 4.5vw, 3rem); }
+.report-buttons { display: flex; flex-wrap: wrap; gap: .75rem; padding: 1rem; }
+.report-buttons button { flex: 1 1 18rem; text-align: left; }
+.report-buttons button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.report-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; padding: 0 1rem 1rem; }
+.report-summary p { flex: 1 1 24rem; color: var(--muted); }
+.report-summary p.error { color: var(--error); }
+.report-table { min-width: 42rem; }
+.report-table td { overflow-wrap: anywhere; }
+.report-message { padding: .75rem 1rem; }
+.report-message:empty { display: none; }
 @media (max-width: 36rem) {
     .search { flex-basis: 100%; max-width: none; }
     .filter-panel > div:not(.search) { flex: 1 1 8rem; }
@@ -161,16 +197,16 @@ dialog .error:empty { display: none; }
 }
 
 @media (max-width: 43rem) {
-    table { min-width: 0; display: block; }
-    thead {
+    .book-table, .users-table { min-width: 0; display: block; }
+    .book-table thead, .users-table thead {
         position: absolute;
         width: 1px;
         height: 1px;
         overflow: hidden;
         clip-path: inset(50%);
     }
-    tbody { display: block; }
-    tbody tr {
+    .book-table tbody, .users-table tbody { display: block; }
+    .book-table tbody tr, .users-table tbody tr {
         display: grid;
         grid-template-columns: minmax(0, 1fr) auto;
         gap: .25rem .75rem;
@@ -178,18 +214,21 @@ dialog .error:empty { display: none; }
         padding: .85rem 1rem;
         border-top: 1px solid var(--border);
     }
-    tbody td { padding: 0; border: 0; }
-    tbody td:nth-child(1) { grid-area: 1 / 1; color: var(--muted); font-size: .8125rem; }
-    tbody td:nth-child(1)::before { content: "#"; }
+    .book-table tbody td, .users-table tbody td { padding: 0; border: 0; }
+    .book-table tbody td:nth-child(1), .users-table tbody td:nth-child(1) { grid-area: 1 / 1; color: var(--muted); font-size: .8125rem; }
+    .book-table tbody td:nth-child(1)::before, .users-table tbody td:nth-child(1)::before { content: "#"; }
     .book-table tbody td:nth-child(2) { grid-area: 2 / 1 / 2 / 3; }
     .book-table tbody td:nth-child(3) { grid-area: 3 / 1; }
     .book-table tbody td:nth-child(4) { grid-area: 4 / 1; color: var(--muted); }
     .book-table tbody td:nth-child(5) { grid-area: 3 / 2; }
     .book-table tbody td:nth-child(6) { grid-area: 4 / 2; }
-    .book-actions .row-actions { flex-direction: column; }
+    .book-table tbody td:nth-child(6)::before { content: "Na sklade: "; }
+    .book-table tbody td:nth-child(7) { grid-area: 5 / 1 / 5 / 3; color: var(--muted); }
+    .book-table tbody td:nth-child(8) { grid-area: 6 / 1 / 6 / 3; padding-top: .5rem; }
+    .book-actions .row-actions button { flex: 1 1 auto; }
     .users-table tbody td:nth-child(2) { grid-area: 2 / 1 / 2 / 3; }
     .users-table tbody td:nth-child(3) { grid-area: 3 / 1 / 3 / 3; }
     .users-table tbody td:nth-child(4) { grid-area: 4 / 2; }
-    tbody td.empty { grid-column: 1 / -1; padding: .4rem 0; }
-    tbody td.empty::before { content: none; }
+    .book-table tbody td.empty, .users-table tbody td.empty { grid-column: 1 / -1; padding: .4rem 0; }
+    .book-table tbody td.empty::before, .users-table tbody td.empty::before { content: none; }
 }

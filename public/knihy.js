@@ -37,7 +37,7 @@ function renderBooks() {
         row.setAttribute('role', 'row');
         const cell = row.insertCell();
         cell.setAttribute('role', 'cell');
-        cell.colSpan = getCurrentUser() ? 6 : 5;
+        cell.colSpan = getCurrentUser() ? 8 : 7;
         cell.className = 'empty';
         cell.textContent = search.value.trim() ? 'Vyhladavaniu nezodpoveda ziadna kniha.' : 'V katalogu zatial nie su knihy.';
         return;
@@ -55,6 +55,11 @@ function renderBooks() {
         const price = row.insertCell();
         price.setAttribute('role', 'cell');
         price.textContent = kniha.cena == null ? '—' : currency.format(Number(kniha.cena));
+        for (const value of [kniha.pocet_kusov, kniha.kategoria]) {
+            const cell = row.insertCell();
+            cell.setAttribute('role', 'cell');
+            cell.textContent = value;
+        }
         if (!getCurrentUser()) continue;
         const edit = document.createElement('button');
         edit.type = 'button';
@@ -66,17 +71,40 @@ function renderBooks() {
         changePrice.textContent = 'Zmenit cenu';
         changePrice.setAttribute('aria-label', `Zmenit cenu: ${kniha.nazov}`);
         changePrice.addEventListener('click', () => openBookPrice(kniha));
+        const pozicatBtn = document.createElement('button');
+        pozicatBtn.type = 'button';
+        pozicatBtn.textContent = 'Pozicat';
+        pozicatBtn.disabled = kniha.pocet_kusov <= 0;
+        pozicatBtn.setAttribute('aria-label', `Pozicat: ${kniha.nazov}`);
+        pozicatBtn.addEventListener('click', async () => {
+            pozicatBtn.disabled = true;
+            try {
+                const odpoved = await fetch('/api/vypozicky', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ kniha_id: kniha.id }),
+                });
+                const message = await odpoved.text();
+                if (!odpoved.ok) throw new Error(message || 'Vypozicka sa nepodarila.');
+                await loadBooks(message);
+            } catch (error) {
+                status.textContent = error.message;
+                status.classList.add('error');
+                pozicatBtn.disabled = kniha.pocet_kusov <= 0;
+            }
+        });
         const action = row.insertCell();
         action.setAttribute('role', 'cell');
         action.className = 'book-actions';
         const buttons = document.createElement('div');
         buttons.className = 'row-actions';
-        buttons.append(edit, changePrice);
+        buttons.append(edit, changePrice, pozicatBtn);
         action.append(buttons);
     }
 }
 
 async function loadBooks(message = '') {
+    try { localStorage.setItem('poslednyFilter', JSON.stringify({ hladat: search.value, zoradit: sortColumn.value, smer: sortDirection.value })); }
+    catch { /* Filtering does not require localStorage. */ }
     clearTimeout(searchTimer);
     loading?.abort();
     const controller = new AbortController();
@@ -223,5 +251,13 @@ function updateBookAccess() {
 }
 
 document.addEventListener('authchange', updateBookAccess);
+try {
+    const filter = JSON.parse(localStorage.getItem('poslednyFilter'));
+    if (filter && typeof filter.hladat === 'string' && filter.hladat.length <= 255) {
+        search.value = filter.hladat;
+        if (['id', 'nazov', 'autor', 'rok', 'cena'].includes(filter.zoradit)) sortColumn.value = filter.zoradit;
+        if (['ASC', 'DESC'].includes(filter.smer)) sortDirection.value = filter.smer;
+    }
+} catch { /* Ignore incomplete or invalid saved filters. */ }
 updateBookAccess();
 loadBooks();

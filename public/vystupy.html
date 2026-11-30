@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Databazove vystupy | Kniznica</title>
+    <link rel="stylesheet" href="/style.css">
+    <script src="/app.js" defer></script>
+    <script src="/vystupy.js" defer></script>
+</head>
+<body>
+    <header class="topbar" id="topbar">
+        <nav class="container fallback-nav" aria-label="Hlavna navigacia">
+            <a href="/knihy.html">Kniznica</a>
+            <a href="/pouzivatelia.html">Pouzivatelia</a>
+            <a href="/vystupy.html">Vystupy (SQL)</a>
+            <a href="/prihlasenie.html">Prihlasenie</a>
+        </nav>
+    </header>
+    <main class="container">
+        <header class="page-heading">
+            <div>
+                <h1 class="reports-title">Manazerske a zapoctove vystupy (SQL)</h1>
+                <p>Vyberte zostavu. Moje vypozicky umoznuju aj vratenie knih a vymazanie vratenej historie.</p>
+            </div>
+        </header>
+        <section class="catalog" aria-label="SQL zostavy">
+            <div id="vystupyTlacidla" class="report-buttons">
+                <button type="button" data-typ="lacne-dostupne">1. Dostupne lacne knihy (AND)</button>
+                <button type="button" data-typ="tolkien-herbert">2. Tolkien / Herbert po 1950 (OR + AND)</button>
+                <button type="button" data-typ="scifi-fantasy-obdobie">3. Sci-Fi a Fantasy 1935-1985</button>
+                <button type="button" data-typ="rizikove-vypozicky">4. Rizikove vypozicky (NULL / datum)</button>
+                <button type="button" data-typ="moje-vypozicky">5. Moje vypozicky (Cookie + JOIN)</button>
+            </div>
+            <div class="report-summary">
+                <p id="vystupInfo" role="status" aria-atomic="true">Vyberte niektoru zo zostav vyssie.</p>
+                <button id="vymazatVrateneBtn" type="button" hidden>Vymazat vratene vypozicky</button>
+            </div>
+            <div class="table-wrap" role="region" aria-label="Vysledok SQL zostavy" tabindex="0">
+                <table id="vystupTabulka" class="report-table">
+                    <thead id="vystupHead"></thead>
+                    <tbody id="vystupBody"></tbody>
+                </table>
+            </div>
+            <p id="vystupAkcia" class="report-message" role="status" aria-atomic="true"></p>
+        </section>
+    </main>
+    <dialog id="vymazatVrateneDialog" aria-labelledby="clear-history-heading">
+        <form id="vymazatVrateneForm">
+            <h2 id="clear-history-heading">Vymazat vratene vypozicky?</h2>
+            <p>Odstrani sa iba vasa vratena historia. Aktivne vypozicky zostanu zachovane.</p>
+            <p id="clear-history-error" class="error" role="alert"></p>
+            <div class="actions">
+                <button type="button" id="clear-history-cancel">Zrusit</button>
+                <button type="submit" class="danger">Vymazat vratene</button>
+            </div>
+        </form>
+    </dialog>
+</body>
+</html>

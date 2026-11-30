@@ -24,6 +24,8 @@ loginForm.addEventListener('submit', async event => {
     try {
         const credentials = Object.fromEntries(new FormData(loginForm));
         const result = await requestCatalog('/api/prihlasenie', 'POST', credentials);
+        try { sessionStorage.setItem('prihlasenyPouzivatel', JSON.stringify(result.pouzivatel)); }
+        catch { /* The server cookie remains authoritative if storage is unavailable. */ }
         setCurrentUser(result.pouzivatel);
         loginForm.reset();
         showLoginState();
@@ -44,6 +46,7 @@ document.querySelector('#odhlasitBtn').addEventListener('click', async () => {
     button.disabled = true;
     try {
         const result = await requestCatalog('/api/odhlasenie', 'POST');
+        try { sessionStorage.removeItem('prihlasenyPouzivatel'); } catch { /* Storage may be restricted. */ }
         setCurrentUser(null);
         showLoginState();
         loginMessage.classList.remove('error');

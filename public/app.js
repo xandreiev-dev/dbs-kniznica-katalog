@@ -13,7 +13,7 @@ async function requestCatalog(url, method = 'GET', data, signal) {
     const result = response.headers.get('Content-Type')?.includes('application/json')
         ? await response.json() : await response.text();
     if (!response.ok) {
-        if (response.status === 401 && url !== '/api/prihlasenie') setCurrentUser(null);
+        if (response.status === 401 && !['/api/prihlasenie', '/api/me'].includes(url)) setCurrentUser(null);
         throw new Error(typeof result === 'string' ? result || 'Poziadavka zlyhala.' : result.sprava || 'Poziadavka zlyhala.');
     }
     return result;
@@ -28,8 +28,7 @@ function setCurrentUser(user) {
     const changed = authenticatedUser?.id !== user?.id || authenticatedUser?.meno !== user?.meno || authenticatedUser?.email !== user?.email;
     authenticatedUser = user;
     try {
-        if (user) sessionStorage.setItem('prihlasenyPouzivatel', JSON.stringify(user));
-        else sessionStorage.removeItem('prihlasenyPouzivatel');
+        if (!user) sessionStorage.removeItem('prihlasenyPouzivatel');
     } catch {
         // Storage can be unavailable in private or restricted browser contexts.
     }
@@ -40,8 +39,8 @@ function setCurrentUser(user) {
 async function refreshCurrentUser() {
     const revision = ++authRevision;
     try {
-        const result = await requestCatalog('/api/prihlasenie');
-        if (revision === authRevision) setCurrentUser(result.pouzivatel);
+        const result = await requestCatalog('/api/me');
+        if (revision === authRevision) setCurrentUser(result.prihlaseny ? result.pouzivatel : null);
     } catch {
         if (revision === authRevision) setCurrentUser(null);
     }
@@ -50,12 +49,62 @@ async function refreshCurrentUser() {
 
 function renderLoginStatus() {
     const user = getCurrentUser();
-    const label = document.querySelector('#session-user');
+    const label = document.querySelector('#stavPrihlasenia');
     if (label) {
-        label.hidden = !user;
-        label.textContent = user ? `Prihlaseny: ${user.meno}` : '';
+        const state = user ? `${user.id}:${user.meno}` : 'guest';
+        if (label.dataset.state === state) return;
+        label.dataset.state = state;
+        label.replaceChildren();
+        if (user) {
+            const name = document.createElement('span');
+            name.textContent = `Prihlaseny: ${user.meno}`;
+            const logout = document.createElement('button');
+            logout.type = 'button';
+            logout.id = 'topbar-logout';
+            logout.textContent = 'Odhlasit';
+            logout.addEventListener('click', async () => {
+                logout.disabled = true;
+                try {
+                    await requestCatalog('/api/odhlasenie', 'POST');
+                    setCurrentUser(null);
+                    location.reload();
+                } catch (error) {
+                    const message = document.createElement('span');
+                    message.setAttribute('role', 'alert');
+                    message.textContent = error.message;
+                    label.append(message);
+                    logout.disabled = false;
+                }
+            });
+            label.append(name, logout);
+        } else {
+            const login = document.createElement('a');
+            login.href = '/prihlasenie.html';
+            login.textContent = 'Neprihlaseny';
+            label.append(login);
+        }
     }
-    document.querySelectorAll('[data-members-only]').forEach(link => { link.hidden = !user; });
+}
+
+function applyTheme(tema) {
+    const dark = tema === 'dark';
+    document.body.classList.toggle('dark-mode', dark);
+    const button = document.querySelector('#temaBtn');
+    if (button) {
+        button.textContent = dark ? 'Svetly rezim' : 'Tmavy rezim';
+        button.setAttribute('aria-pressed', String(dark));
+    }
+}
+
+function inicializujStav() {
+    try { applyTheme(localStorage.getItem('tema')); } catch { applyTheme('light'); }
+    const temaBtn = document.querySelector('#temaBtn');
+    if (temaBtn) temaBtn.onclick = () => {
+        const tema = document.body.classList.contains('dark-mode') ? 'light' : 'dark';
+        applyTheme(tema);
+        try { localStorage.setItem('tema', tema); } catch { /* Theme still works without persistence. */ }
+    };
+    renderLoginStatus();
 }
 
 async function loadTopbar() {
@@ -71,12 +120,13 @@ async function loadTopbar() {
         for (const link of header.querySelectorAll('nav a')) {
             if (link.pathname === currentPath) link.setAttribute('aria-current', 'page');
         }
-        renderLoginStatus();
+        inicializujStav();
     } catch {
         // Keep the fallback links when the shared navigation cannot be fetched.
     }
 }
 
+inicializujStav();
 loadTopbar();
 const authenticationReady = refreshCurrentUser();
 window.addEventListener('focus', () => refreshCurrentUser());
