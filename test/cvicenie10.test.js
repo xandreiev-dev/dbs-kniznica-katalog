@@ -2,60 +2,11 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const net = require('node:net');
-const { spawn } = require('node:child_process');
-const { once } = require('node:events');
 const mysql = require('mysql2/promise');
 const bcrypt = require('bcryptjs');
-
+const migrate11 = require('../scripts/migrate11');
+const { config, startServer, request } = require('./support');
 const root = path.join(__dirname, '..');
-const config = {
-    host: process.env.TEST_DB_HOST || '127.0.0.1',
-    port: Number(process.env.TEST_DB_PORT || 3307),
-    user: process.env.TEST_DB_USER || 'root',
-    password: process.env.TEST_DB_PASSWORD || '',
-    multipleStatements: true,
-};
-
-async function startServer(database, overrides = {}) {
-    const listener = net.createServer();
-    listener.listen(0, '127.0.0.1');
-    await once(listener, 'listening');
-    const port = listener.address().port;
-    await new Promise(resolve => listener.close(resolve));
-    const server = spawn(process.execPath, ['server.js'], {
-        cwd: root,
-        env: { ...process.env, DB_HOST: config.host, DB_PORT: String(config.port), DB_USER: config.user,
-            DB_PASSWORD: config.password, DB_NAME: database, PORT: String(port), ...overrides },
-        stdio: 'ignore', windowsHide: true,
-    });
-    const url = `http://127.0.0.1:${port}`;
-    for (let attempt = 0; attempt < 100; attempt++) {
-        try {
-            await fetch(url);
-            return { url, stop: async () => { server.kill(); await once(server, 'exit'); } };
-        } catch {
-            if (server.exitCode !== null) throw new Error('Test server exited before startup.');
-            await new Promise(resolve => setTimeout(resolve, 50));
-        }
-    }
-    server.kill();
-    throw new Error('Test server did not start.');
-}
-
-async function request(url, route, method = 'GET', body, expected = 200, auth) {
-    const response = await fetch(url + route, {
-        method, headers: { 'Content-Type': 'application/json', ...(auth?.cookie ? { Cookie: auth.cookie } : {}) },
-        body: body === undefined ? undefined : JSON.stringify(body),
-    });
-    if (auth && response.headers.has('set-cookie')) {
-        auth.setCookie = response.headers.get('set-cookie');
-        auth.cookie = auth.setCookie.split(';')[0];
-    }
-    const content = await response.text();
-    assert.equal(response.status, expected, `${method} ${route}: ${content}`);
-    return response.headers.get('content-type')?.includes('application/json') ? JSON.parse(content) : content;
-}
 
 for (const schema of ['relational', 'flat']) {
     test(`Cvicenie 10: ${schema} schema`, { timeout: 60000 }, async t => {
@@ -77,6 +28,8 @@ for (const schema of ['relational', 'flat']) {
             }
             await db.query(`USE \`${database}\``);
             await db.query(fs.readFileSync(path.join(root, 'migrations/010-pouzivatelia.sql'), 'utf8'));
+            await migrate11(db, { seed: false });
+            await db.query('DELETE FROM vypozicky');
             await db.query('DELETE FROM pouzivatelia');
             const [owner] = await db.execute('INSERT INTO pouzivatelia (meno, email, heslo_hash) VALUES (?, ?, ?)',
                 ['Test Owner', 'owner@example.com', await bcrypt.hash('ownerTest123', 10)]);
@@ -86,7 +39,7 @@ for (const schema of ['relational', 'flat']) {
             const auth = { cookie: '' };
             const api = (route, method, body, expected) => request(app.url, route, method, body, expected, auth);
 
-            await t.test('Guests can read catalog but cannot write or create accounts', async () => {
+            await t.test('Public users API follows exercise 10; book writes require login', async () => {
                 assert.equal((await request(app.url, '/api/knihy')).length, expectedBookIds.length);
                 assert.deepEqual(await request(app.url, '/api/prihlasenie'), { pouzivatel: null });
                 const [before] = await db.query('SELECT * FROM knihy ORDER BY id');
@@ -95,10 +48,12 @@ for (const schema of ['relational', 'flat']) {
                     ['/api/knihy/1', 'PUT', { nazov: 'Forbidden', autor: 'Guest', rok: 2026, cena: 1 }],
                     ['/api/knihy/1/cena', 'PATCH', { cena: 1 }],
                     ['/api/knihy/zvysenie-ceny', 'PATCH', { percento: 10 }],
-                    ['/api/pouzivatelia', 'GET'],
-                    ['/api/pouzivatelia', 'POST', { meno: 'Guest', email: 'guest@example.com', heslo: 'tajne123' }],
-                    [`/api/pouzivatelia/${owner.insertId}`, 'DELETE'],
                 ]) await request(app.url, route, method, body, 401);
+                const users = await request(app.url, '/api/pouzivatelia');
+                assert.ok(users.every(user => Object.keys(user).sort().join(',') === 'email,id,meno'));
+                await request(app.url, '/api/pouzivatelia', 'POST', { meno: 'Guest', email: 'guest@example.com', heslo: 'tajne123' }, 201);
+                const guest = (await request(app.url, '/api/pouzivatelia')).find(user => user.email === 'guest@example.com');
+                await request(app.url, `/api/pouzivatelia/${guest.id}`, 'DELETE');
                 const forged = await fetch(app.url + '/api/knihy/1/cena', { method: 'PATCH',
                     headers: { 'Content-Type': 'application/json', Cookie: 'kniznica.sid=s%3Aforged.invalid' }, body: '{"cena":1}' });
                 assert.equal(forged.status, 401);
@@ -107,7 +62,8 @@ for (const schema of ['relational', 'flat']) {
 
             await t.test('Login issues HttpOnly cookie and permits invited user management', async () => {
                 await api('/api/prihlasenie', 'POST', { email: 'owner@example.com', heslo: 'ownerTest123' });
-                assert.match(auth.cookie, /^kniznica\.sid=/);
+                assert.match(auth.cookie, /\bkniznica\.sid=/);
+                assert.match(auth.cookie, /\buser_id=/);
                 assert.match(auth.setCookie, /HttpOnly/i);
                 assert.match(auth.setCookie, /SameSite=Lax/i);
                 assert.equal((await api('/api/prihlasenie')).pouzivatel.id, owner.insertId);
@@ -215,7 +171,7 @@ for (const schema of ['relational', 'flat']) {
                 assert.deepEqual(await request(app.url, '/api/prihlasenie', 'GET', undefined, 200, revoked), { pouzivatel: null });
             });
 
-            await t.test('Logout revokes server session and last account cannot be deleted', async () => {
+            await t.test('Logout revokes session; public registration can recover an empty user table', async () => {
                 const oldCookie = auth.cookie;
                 await api('/api/odhlasenie', 'POST');
                 await request(app.url, '/api/knihy/1/cena', 'PATCH', { cena: 1 }, 401, { cookie: oldCookie });
@@ -223,7 +179,8 @@ for (const schema of ['relational', 'flat']) {
                 await api('/api/prihlasenie', 'POST', { email: 'test1@example.com', heslo: 'tajne123' });
                 const user = (await api('/api/prihlasenie')).pouzivatel;
                 await db.execute('DELETE FROM pouzivatelia WHERE id <> ?', [user.id]);
-                await api(`/api/pouzivatelia/${user.id}`, 'DELETE', undefined, 409);
+                await api(`/api/pouzivatelia/${user.id}`, 'DELETE');
+                await request(app.url, '/api/pouzivatelia', 'POST', { meno: 'Recovery', email: 'recovery@example.com', heslo: 'tajne123' }, 201);
                 assert.equal((await api('/api/pouzivatelia')).length, 1);
             });
 

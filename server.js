@@ -5,6 +5,7 @@ const bcrypt = require('bcryptjs');
 const { rateLimit } = require('express-rate-limit');
 const session = require('express-session');
 const { randomBytes } = require('node:crypto');
+const cookieParser = require('cookie-parser');
 
 const app = express();
 const db = mysql.createPool({
@@ -15,6 +16,7 @@ const db = mysql.createPool({
     database: process.env.DB_NAME || 'kniznica_db',
     connectionLimit: 5,
     connectTimeout: 5000,
+    dateStrings: true,
 });
 
 app.disable('x-powered-by');
@@ -24,12 +26,13 @@ app.use((req, res, next) => {
     next();
 });
 app.use(express.json({ limit: '16kb' }));
+app.use(cookieParser());
 app.use(session({
     name: 'kniznica.sid',
     secret: process.env.SESSION_SECRET || randomBytes(32).toString('hex'),
     resave: false,
     saveUninitialized: false,
-    cookie: { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', maxAge: 2 * 60 * 60 * 1000 },
+    cookie: { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', maxAge: 3600000 },
 }));
 app.use('/api', (req, res, next) => {
     res.set('Cache-Control', 'no-store');
@@ -41,7 +44,8 @@ app.use('/api', (req, res, next) => {
 });
 
 async function currentUser(req) {
-    if (!req.session.userId) return null;
+    const userId = req.cookies.user_id;
+    if (!req.session.userId || String(req.session.userId) !== userId) return null;
     const [[user]] = await db.execute('SELECT id, meno, email FROM pouzivatelia WHERE id = ?', [req.session.userId]);
     if (!user) delete req.session.userId;
     return user || null;
@@ -58,7 +62,6 @@ app.use('/api/knihy', (req, res, next) => {
     if (['GET', 'HEAD'].includes(req.method)) return next();
     return requireUser(req, res, next);
 });
-app.use('/api/pouzivatelia', requireUser);
 
 let schema;
 async function bookSchema() {
@@ -96,8 +99,8 @@ app.get('/api/knihy', async (req, res) => {
         ? columns[req.query.zoradit] : columns.id;
     const smer = req.query.smer === 'DESC' ? 'DESC' : 'ASC';
     let sql = relational
-        ? 'SELECT k.id, k.nazov, a.meno AS autor, k.rok_vydania AS rok, k.cena FROM knihy k JOIN autori a ON a.id = k.autor_id'
-        : 'SELECT id, nazov, autor, rok, cena FROM knihy';
+        ? 'SELECT k.id, k.nazov, a.meno AS autor, k.rok_vydania AS rok, k.cena, k.pocet_kusov, k.kategoria FROM knihy k JOIN autori a ON a.id = k.autor_id'
+        : 'SELECT id, nazov, autor, rok, cena, pocet_kusov, kategoria FROM knihy';
     const parameters = [];
     if (hladat) {
         sql += ` WHERE ${columns.nazov} LIKE ? OR ${columns.autor} LIKE ?`;
@@ -242,8 +245,9 @@ function readEmail(value) {
 }
 
 app.get('/api/pouzivatelia', async (req, res) => {
-    const [users] = await db.execute('SELECT id, meno, email FROM pouzivatelia ORDER BY id ASC');
-    res.json(users);
+    const sql = 'SELECT id, meno, email FROM pouzivatelia ORDER BY id ASC';
+    const [pouzivatelia] = await db.query(sql);
+    res.json(pouzivatelia);
 });
 
 app.post('/api/pouzivatelia', credentialLimit, async (req, res) => {
@@ -275,18 +279,13 @@ app.delete('/api/pouzivatelia/:id', async (req, res) => {
     try {
         await connection.beginTransaction();
         const [users] = await connection.query('SELECT id FROM pouzivatelia ORDER BY id FOR UPDATE');
-        if (!users.some(user => user.id === req.user.id)) {
-            await connection.rollback();
-            return res.status(401).send('Prihlasenie uz nie je platne.');
-        }
         if (!users.some(user => user.id === id)) {
             await connection.rollback();
             return res.status(404).send('Pouzivatel sa nenasiel.');
         }
-        if (users.length === 1) {
-            await connection.rollback();
-            return res.status(409).send('Posledneho pouzivatela nie je mozne vymazat.');
-        }
+        const [active] = await connection.execute('SELECT kniha_id FROM vypozicky WHERE pouzivatel_id = ? AND vratena = FALSE ORDER BY kniha_id FOR UPDATE', [id]);
+        for (const loan of active) await connection.execute('UPDATE knihy SET pocet_kusov = pocet_kusov + 1 WHERE id = ?', [loan.kniha_id]);
+        await connection.execute('DELETE FROM vypozicky WHERE pouzivatel_id = ?', [id]);
         await connection.execute('DELETE FROM pouzivatelia WHERE id = ?', [id]);
         await connection.commit();
     } catch (error) {
@@ -295,12 +294,18 @@ app.delete('/api/pouzivatelia/:id', async (req, res) => {
     } finally {
         connection.release();
     }
-    if (id === req.user.id) delete req.session.userId;
+    if (id === req.session.userId) delete req.session.userId;
     res.send('Pouzivatel vymazany.');
 });
 
 app.get('/api/prihlasenie', async (req, res) => {
     res.json({ pouzivatel: await currentUser(req) });
+});
+
+app.get('/api/me', async (req, res) => {
+    const user = await currentUser(req);
+    if (!user) return res.status(401).json({ prihlaseny: false });
+    res.json({ prihlaseny: true, pouzivatel: user });
 });
 
 app.post('/api/prihlasenie', credentialLimit, async (req, res, next) => {
@@ -318,6 +323,10 @@ app.post('/api/prihlasenie', credentialLimit, async (req, res, next) => {
         req.session.userId = user.id;
         req.session.save(error => {
             if (error) return next(error);
+            res.cookie('user_id', user.id, {
+                httpOnly: true, sameSite: 'lax', maxAge: 3600000, path: '/',
+                secure: process.env.NODE_ENV === 'production',
+            });
             res.json({
                 sprava: 'Prihlasenie uspesne.',
                 pouzivatel: { id: user.id, meno: user.meno, email: user.email },
@@ -330,8 +339,99 @@ app.post('/api/odhlasenie', (req, res, next) => {
     req.session.destroy(error => {
         if (error) return next(error);
         res.clearCookie('kniznica.sid', { path: '/' });
+        res.clearCookie('user_id', { path: '/' });
         res.json({ sprava: 'Boli ste odhlaseny.' });
     });
+});
+
+app.post('/api/vypozicky', requireUser, async (req, res) => {
+    const knihaId = Number(req.body?.kniha_id);
+    if (!Number.isInteger(knihaId) || knihaId < 1 || knihaId > 2147483647) return res.status(400).send('Neplatne ID knihy.');
+    const connection = await db.getConnection();
+    try {
+        await connection.beginTransaction();
+        const [[user]] = await connection.execute('SELECT id FROM pouzivatelia WHERE id = ? FOR UPDATE', [req.user.id]);
+        if (!user) {
+            await connection.rollback();
+            return res.status(401).send('Nie ste prihlaseny.');
+        }
+        const [stock] = await connection.execute('UPDATE knihy SET pocet_kusov = pocet_kusov - 1 WHERE id = ? AND pocet_kusov > 0', [knihaId]);
+        if (!stock.affectedRows) {
+            await connection.rollback();
+            return res.status(400).send('Kniha nie je na sklade.');
+        }
+        await connection.execute('INSERT INTO vypozicky (pouzivatel_id, kniha_id, datum_vypozicky) VALUES (?, ?, CURDATE())', [req.user.id, knihaId]);
+        await connection.commit();
+        res.status(201).send('Kniha bola uspesne pozicana.');
+    } catch (error) {
+        await connection.rollback();
+        throw error;
+    } finally { connection.release(); }
+});
+
+app.patch('/api/vypozicky/:id/vratit', requireUser, async (req, res) => {
+    const id = Number(req.params.id);
+    if (!/^[1-9]\d*$/.test(req.params.id) || id > 2147483647) return res.status(400).send('Neplatne ID vypozicky.');
+    const connection = await db.getConnection();
+    try {
+        await connection.beginTransaction();
+        await connection.execute('SELECT id FROM pouzivatelia WHERE id = ? FOR UPDATE', [req.user.id]);
+        const [[loan]] = await connection.execute('SELECT kniha_id FROM vypozicky WHERE id = ? AND pouzivatel_id = ? AND vratena = FALSE FOR UPDATE', [id, req.user.id]);
+        if (!loan) {
+            await connection.rollback();
+            return res.status(404).send('Aktivna vypozicka neexistuje.');
+        }
+        const [stock] = await connection.execute('UPDATE knihy SET pocet_kusov = pocet_kusov + 1 WHERE id = ?', [loan.kniha_id]);
+        if (!stock.affectedRows) throw new Error('Kniha vypozicky neexistuje.');
+        await connection.execute('UPDATE vypozicky SET vratena = TRUE WHERE id = ?', [id]);
+        await connection.commit();
+        res.send('Kniha vratena.');
+    } catch (error) {
+        await connection.rollback();
+        throw error;
+    } finally { connection.release(); }
+});
+
+app.delete('/api/vypozicky/vratene', requireUser, async (req, res) => {
+    const [result] = await db.execute('DELETE FROM vypozicky WHERE pouzivatel_id = ? AND vratena = TRUE', [req.user.id]);
+    res.send(`Pocet vymazanych zaznamov: ${result.affectedRows}`);
+});
+
+app.get('/api/vystupy/:typ', async (req, res) => {
+    const typ = req.params.typ;
+    const allowed = ['lacne-dostupne', 'tolkien-herbert', 'scifi-fantasy-obdobie', 'rizikove-vypozicky', 'moje-vypozicky'];
+    if (!allowed.includes(typ)) return res.status(400).send('Neznamy typ vystupu.');
+    let user;
+    if (typ === 'moje-vypozicky') {
+        user = await currentUser(req);
+        if (!user) return res.status(401).send('Pre zobrazenie vasich vypoziciek sa prihlaste.');
+    }
+    const relational = await bookSchema() === 'relational';
+    const source = relational
+        ? '(SELECT k.id, k.nazov, a.meno AS autor, k.rok_vydania AS rok, k.cena, k.pocet_kusov, k.kategoria FROM knihy k JOIN autori a ON a.id = k.autor_id) AS k'
+        : 'knihy AS k';
+    let sql;
+    const parameters = [];
+    switch (typ) {
+        case 'lacne-dostupne':
+            sql = `SELECT k.id, k.nazov, k.autor, k.cena, k.pocet_kusov FROM ${source} WHERE k.pocet_kusov > 0 AND k.cena <= 15.00 ORDER BY k.cena ASC`;
+            break;
+        case 'tolkien-herbert':
+            sql = `SELECT k.id, k.nazov, k.autor, k.rok, k.cena FROM ${source} WHERE (k.autor LIKE '%Tolkien%' OR k.autor LIKE '%Herbert%') AND k.rok > 1950 ORDER BY k.rok ASC`;
+            break;
+        case 'scifi-fantasy-obdobie':
+            sql = `SELECT k.nazov, k.autor, k.kategoria, k.rok, k.cena FROM ${source} WHERE k.kategoria IN ('Sci-Fi', 'Fantasy') AND k.rok BETWEEN 1935 AND 1985 ORDER BY k.kategoria ASC, k.cena DESC`;
+            break;
+        case 'rizikove-vypozicky':
+            sql = "SELECT id, pouzivatel_id, kniha_id, datum_vypozicky, poznamka FROM vypozicky WHERE vratena = FALSE AND (poznamka IS NOT NULL OR datum_vypozicky < '2026-11-20') ORDER BY datum_vypozicky ASC";
+            break;
+        case 'moje-vypozicky':
+            sql = `SELECT v.id AS vypozicka_id, k.nazov, k.autor, v.datum_vypozicky, v.vratena FROM vypozicky v JOIN ${source} ON v.kniha_id = k.id WHERE v.pouzivatel_id = ? ORDER BY v.vratena ASC, v.datum_vypozicky DESC`;
+            parameters.push(user.id);
+            break;
+    }
+    const [rows] = await db.execute(sql, parameters);
+    res.json(rows);
 });
 
 app.use('/api', (req, res) => res.status(404).send('API cesta sa nenasla.'));
@@ -344,7 +444,7 @@ app.use((req, res) => {
 
 app.use((error, req, res, next) => {
     if (res.headersSent) return next(error);
-    const fail = (status, sprava) => req.path === '/api/prihlasenie'
+    const fail = (status, sprava) => ['/api/prihlasenie', '/api/me'].includes(req.path)
         ? res.status(status).json({ sprava }) : res.status(status).send(sprava);
     if (error.type === 'entity.parse.failed') return fail(400, 'Neplatny JSON.');
     if (error.status === 413) return fail(413, 'Poziadavka je prilis velka.');
