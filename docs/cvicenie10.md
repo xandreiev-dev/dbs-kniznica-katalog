@@ -1,35 +1,24 @@
-# Cvicenie 10 — ulohy a overenie
+# Cvicenie 10 — poziadavky a opravy
 
-## Splnene casti
+Aktualny stav po kontrole pripomienok z hodnotenia, 30. 11. 2026.
 
-| Poziadavka | Implementacia |
+| Poziadavka | Implementacia a kontrola |
 | --- | --- |
-| SQL `WHERE … LIKE`, `ORDER BY` | `server.js`: GET `/api/knihy?hladat=…&zoradit=…&smer=…`, whitelist piatich stlpcov a parametre pre hladany text |
-| Ovladanie filtra, poradia a resetu | `public/knihy.html`, `public/knihy.js`; po uprave ceny zostanu nastavenia zachovane |
-| Samostatna zmena ceny z predchadzajuceho cvicenia | `server.js`: PATCH `/api/knihy/:id/cena`; `public/knihy.html`: pole `id="cena"`; `public/knihy.js`: tlacidlo Zmenit cenu, nacitanie `#cena` a odoslanie `{ cena }` |
-| Cena v tabulke a uprava knihy | `public/knihy.js`: vykreslenie `kniha.cena` do piatej bunky; tlacidlo Upravit otvara formular, ktory odosiela PUT `/api/knihy/:id` |
-| Tabulka pouzivatelov | `migrations/010-pouzivatelia.sql`, uplny export v `export-db/kniznica_db.sql` |
-| Bcrypt s cost factor 10 | `server.js`, balik `bcryptjs`; na serveri sa pouziva `hash()` a `compare()` |
-| Zoznam, registracia, mazanie | GET/POST `/api/pouzivatelia`, DELETE `/api/pouzivatelia/:id`; zoznam neobsahuje hesla ani hashe |
-| Prihlasenie | POST `/api/prihlasenie`; verejny profil v uspesnej odpovedi, rovnaka sprava 401 pri nespravnych udajoch |
-| Stranka pouzivatelov | `public/pouzivatelia.html`, `public/pouzivatelia.js`; potvrdenie pred vymazanim |
-| Prihlasovaci formular a odhlasenie | `public/prihlasenie.html`, `public/prihlasenie.js`; kluc `prihlasenyPouzivatel` v `sessionStorage` |
-| Spolocna navigacia a bonus | `public/topbar.html`, `public/app.js`; meno prihlaseneho pouzivatela aj v katalogu |
+| SQL LIKE a ORDER BY | server.js: GET /api/knihy, hladat, zoradit, smer; whitelist piatich stlpcov |
+| Ovladanie filtra a resetu | public/knihy.html, public/knihy.js; nastavenia zostavaju po uprave |
+| Samostatna zmena ceny | PATCH /api/knihy/:id/cena; pole id="cena", tlacidlo Zmenit cenu, telo {cena} |
+| Cena a uprava knihy | kniha.cena v tabulke; tlacidlo Upravit odosiela PUT /api/knihy/:id |
+| Tabulka pouzivatelov | migrations/010-pouzivatelia.sql; aktualna databaza v oboch exportnych priecinkoch |
+| Bcrypt | bcryptjs, hash(heslo, 10) a compare(); rovnake heslo ma rozne soli |
+| Bod 4.3 / 8.5: verejny zoznam bez hasha | GET /api/pouzivatelia vracia 200 aj bez prihlasenia; explicitne SELECT id, meno, email, ziadne SELECT * |
+| Bod 5.3: registracia | public/pouzivatelia.js: priamy fetch s method: 'POST' a JSON menom, e-mailom, heslom |
+| Bod 5.3: vymazanie | public/pouzivatelia.js: tlacidlo Vymazat, potvrdenie a priamy fetch s method: 'DELETE' |
+| Bod 5.5: sessionStorage | public/prihlasenie.js: explicitne sessionStorage.setItem('prihlasenyPouzivatel', ...) po prihlaseni; odstranenie pri odhlaseni |
+| Prihlasenie a topbar | POST /api/prihlasenie; verejny profil, meno v navigacii; cvicenie 11 doplna cookies a /api/me |
+| Bonus 404 | 404.html, posledny middleware za API a statickymi subormi; skutocny status 404 |
 
-Prihlasenie uchovava verejny profil v `sessionStorage` podla zadania a navyse vytvara serverovu session. Host moze citat katalog; zapisy do knih a sprava pouzivatelov vyzaduju platnu session. Novy ucet vytvara uz prihlaseny pouzivatel. Samostatne roly ani e-mailove pozvanky sa nezavadzaju.
+Predosle obmedzenie spravy pouzivatelov na prihlasene ucty sposobovalo pri verejnom GET odpoved 401. Bolo odstranene z GET, POST aj DELETE podla cvicenia 10. Registracia aj mazanie su dostupne bez prihlasenia. Upravy knih a vlastne vypozicky nadalej kontroluju prihlasenie na serveri.
 
-## Vykonane kontroly 23. 11. 2026
+Volania POST/DELETE boli predtym cez spolocnu funkciu v app.js; teraz su uvedene priamo v pozadovanom pouzivatelia.js. Zapis sessionStorage je priamo v prihlasenie.js.
 
-- Integracne testy `npm test` pre relacnu aj jednoduchu schemu knih: filtre, bezpecne zoradenie, validacia, soli, unikatny e-mail aj pri subeznej registracii, prihlasenie, mazanie, 404, 503 a limit pokusov.
-- V Chrome sa otestovala registracia troch pouzivatelov, zrusenie a potvrdenie mazania tretieho, duplicita e-mailu, chybny a neexistujuci ucet, spravne prihlasenie a odhlasenie.
-- Pri filtrovani autora Danylo a cene DESC sa v docasnej databaze upravila cena knihy Biela noc. Zoznam sa znovu spravne zoradil a filter aj smer zostali zachovane. Overilo sa aj hromadne zvysenie cien.
-- Zoznam pouzivatelov zobrazil chybu pri nedostupnom API a tlacidlo opakovania uspesne obnovilo udaje. Text obsahujuci HTML sa vykreslil ako text; pocas testu nevznikli JavaScriptove chyby stranky.
-- Vsetky tri stranky sa overili pri sirkach 320, 375, 768 a 1280 px bez vodorovneho pretecenia stranky.
-- Cez formular sa overilo vytvorenie troch uctov a odstranenie jedneho tlacidlom s potvrdenim. V hlavnej databaze zostavaju Adam Kovac a Nina Horvathova s testovacimi adresami `example.com`.
-- V phpMyAdmin, tabulka `pouzivatelia`, Prehlad so zobrazenim uplnych textov, sa overili dva rozdielne bcrypt hashe `$2b$10$…` pre rovnake skusobne heslo `tajne123`. V databaze sa nenachadza otvorene heslo.
-- Povodnych pat knih zostalo po skusani nezmenenych. Testy uprav cien prebiehali v docasnych databazach.
-- Katalog bol nasledne rozsireny o 12 knih s autormi, rokmi a cenami. Aktualny export obsahuje 17 knih a 11 autorov; povodne knihy a pouzivatelia zostali zachovani.
-- Dodatocna kontrola podla pripomienok: samostatny PATCH ceny, pole `#cena`, zobrazenie ceny v tabulke a PUT uprava knihy. Integracne testy overuju aj zachovanie ostatnych udajov pri PATCH, nulovu cenu, opakovane ulozenie rovnakej ceny a chyby 400/404.
-- Overenie pristupu: host nema tlacidla na zmeny ani stlpec Akcia, no vyhladavanie a zoradovanie funguju. API zapis vrati `401` aj pri podvrhnutom profile v `sessionStorage`. Po prihlaseni sa ovladanie zobrazi; odhlasenie alebo odstranenie uctu zrusi pristup. Cookie je HttpOnly a SameSite=Lax. Posledny ucet sa neda vymazat.
-
-Snimky overenia: [katalog pre hosta](screenshots/katalog.png), [sprava katalogu](screenshots/katalog-sprava.png), [pouzivatelia](screenshots/pouzivatelia.png), [bcrypt hashe v phpMyAdmin](screenshots/phpmyadmin.png).
+API testy overuju verejny zoznam s presnymi tromi polami, registraciu, duplicitu e-mailu aj subezne, rozne bcrypt soli, chybne prihlasenie, mazanie a chyby databazy. V Chrome sa overila anonymna registracia a vymazanie cez formular aj zapis sessionStorage po prihlaseni. Testy pouzivaju docasne databazy; skutocne udaje katalogu sa pri kontrole nemenia.

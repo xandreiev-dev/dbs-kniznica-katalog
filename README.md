@@ -1,190 +1,131 @@
 # Kniznica — katalog knih
 
-Praca z cviceni predmetu Databazy a internet, vratane **cvicenia 10**. Autor: **Danylo Andreiev**.
+Projekt z cviceni predmetu Databazy a internet, vratane cviceni 10 a 11. Autor: **Danylo Andreiev**.
 
-Webova aplikacia v slovencine na spravu knih: HTML, CSS a JavaScript v prehliadaci, Node.js + Express na serveri a databaza MySQL/MariaDB.
+HTML, CSS a JavaScript v prehliadaci, Node.js + Express na serveri, MySQL/MariaDB ako databaza.
 
 ![Katalog knih](docs/screenshots/katalog.png)
 
 ## Funkcie
 
-- Zoznam knih s autorom, rokom a cenou v EUR. Filtrovanie podla nazvu alebo autora cez SQL `LIKE`, zoradovanie podla ID, nazvu, autora, roku a ceny v oboch smeroch.
-- Pridanie knihy a uprava konkretnej knihy podla ID s ulozenim do databazy.
-- Samostatne tlacidlo **Zmenit cenu** pri kazdej knihe: pole `#cena` sa odosiela cez `PATCH /api/knihy/:id/cena`; ostatne udaje knihy sa nemenia.
-- Hromadne zvysenie kladnych cien o zvolene percento, s potvrdenim a zaokruhlenim na centy. Predvolena hodnota je 10 %.
-- Vlastna stranka 404 s odkazom spat na katalog.
-- Rozhranie pre pocitac aj mobil, klavesnicove ovladanie a hlasenia chyb pripojenia.
-- Registracia, zoznam a odstranenie pouzivatelov s potvrdenim. Hesla sa ukladaju iba ako bcrypt hashe s cost factor 10.
-- Overenie prihlasovacich udajov, odhlasenie a meno prihlaseneho pouzivatela v spolocnej navigacii. Profil bez hesla sa uchovava v `sessionStorage` danej karty.
-- Host vidi katalog, vyhladavanie a zoradovanie. Pridavanie, uprava, ceny a sprava pouzivatelov vyzaduju prihlasenie; opravnenie kontroluje server.
-
-## Subory
-
-```text
-server.js                    Express server a API
-404.html                     Vlastna stranka 404
-public/
-  knihy.html                 Katalog a formulare
-  knihy.js                   Zoznam, vyhladavanie a ovladanie formularov
-  app.js                     Spolocne HTTP poziadavky a spracovanie odpovedi
-  topbar.html                Spolocna navigacia vratane prihlaseneho mena
-  pouzivatelia.html / .js     Registracia, zoznam a mazanie pouzivatelov
-  prihlasenie.html / .js      Prihlasenie, sessionStorage a odhlasenie
-  style.css                  Vzhlad a responzivne rozlozenie
-export-db/kniznica_db.sql     Export schemy aj aktualnych udajov databazy
-migrations/010-pouzivatelia.sql  Pridanie tabulky do existujucej databazy
-test/cvicenie10.test.js       Integracne testy API na docasnych databazach
-docs/cvicenie10.md            Splnene ulohy a overenie
-.env.example                 Vzor konfiguracie bez hesiel
-package.json
-package-lock.json
-```
+- Katalog s autorom, rokom, cenou, skladom a kategoriou. SQL LIKE, zoradenie piatich stlpcov v oboch smeroch, zapamatanie filtra.
+- Po prihlaseni pridavanie a uprava knih, samostatna zmena ceny cez PATCH a hromadne zvysenie cien s potvrdenim.
+- Registracia, zoznam a mazanie pouzivatelov; bcrypt hesla s cost factor 10. Zoznam obsahuje iba id, meno, email.
+- HttpOnly prihlasovacia cookie user_id, zistenie stavu cez /api/me, odhlasenie v spolocnej navigacii.
+- Pozicanie dostupnej knihy, vratenie vlastnej aktivnej vypozicky a mazanie vlastnej vratenej historie. Sklad a vypozicka sa menia v jednej transakcii.
+- Pat SQL zostav na stranke Vystupy (SQL): dynamicke stlpce, pocet zaznamov a obnova poslednej zostavy.
+- Svetly a tmavy rezim, mobilne rozlozenie, hlasenia chyb a vlastna stranka 404.
 
 ## Spustenie
 
-Potrebujete **Node.js 24 alebo novsi**, npm a spustenu databazu MySQL/MariaDB. Mozete pouzit MySQL modul v XAMPP. Apache je potrebny iba pre phpMyAdmin; aplikacia bezi v Node.js.
+Potrebujete Node.js 24 alebo novsi, npm a MySQL/MariaDB. XAMPP poskytuje databazu; Apache je potrebny pre phpMyAdmin, aplikacia bezi v Node.js.
 
-### 1. Import databazy
+1. V phpMyAdmin otvorte na uvodnej stranke Import a vyberte [db-export/kniznica_db.sql](db-export/kniznica_db.sql). Vytvori kniznica_db so styrmi tabulkami. Importujte do noveho prostredia, kde tabulky este neexistuju; export nemaze existujuce tabulky.
+2. Skopirujte .env.example do .env a upravte pripojenie:
 
-[export-db/kniznica_db.sql](export-db/kniznica_db.sql) je export skutocnej databazy: **11 autorov, 17 knih a 2 testovaci pouzivatelia**, primarne kluce, `AUTO_INCREMENT`, jedinecny e-mail a cudzi kluc. Bol vytvoreny v MariaDB 10.11. Obsahuje iba bcrypt hashe testovacich uctov, ziadne hesla v citatelnom tvare ani ucty databazoveho servera. Ceny knih sluzia na precvicenie aplikacie, nejde o aktualny cennik obchodu.
+   ```powershell
+   Copy-Item .env.example .env
+   ```
 
-V phpMyAdmin na uvodnej stranke otvorte **Import**, vyberte tento SQL subor a potvrdte import. Vytvori databazu `kniznica_db` a vsetky tri tabulky. Importujte do noveho prostredia, kde tieto tabulky este neexistuju. Existujuce tabulky nemaze ani neprepisuje.
+   ```dotenv
+   DB_HOST=127.0.0.1
+   DB_PORT=3306
+   DB_USER=root
+   DB_PASSWORD=
+   DB_NAME=kniznica_db
+   PORT=3000
+   SESSION_SECRET=
+   ```
 
-Alternativa cez MySQL klienta v terminali cmd alebo v shelli Linux/macOS:
+   Port prisposobte databaze, napr. 3306 alebo 3307. SESSION_SECRET je sukromny kluc podpisu session; prazdna hodnota znamena nahodny kluc pri starte. .env sa neodosiela do Gitu.
+3. V koreni repozitara spustite:
+
+   ```sh
+   npm ci
+   npm start
+   ```
+
+4. Otvorte http://127.0.0.1:3000/ alebo adresu vypisanu pri inom PORT. Ukoncenie cez Ctrl+C.
+
+Testovacie ucty z cvicenia: adam.kovac@example.com a nina.horvathova@example.com, heslo **tajne123**. Rovnaka hodnota sluzi na porovnanie roznych bcrypt soli. Na stranke Pouzivatelia sa da vytvorit aj vlastny ucet.
+
+### Aktualizacia existujucej databazy
+
+Po kompletnom importe migracie neopakujte. Pri starsom stave najskor vytvorte tabulku pouzivatelov pomocou migrations/010-pouzivatelia.sql, ak este chyba. Potom spustite:
 
 ```sh
-mysql -h 127.0.0.1 -P 3306 -u root -p < export-db/kniznica_db.sql
+npm run migrate:11
 ```
 
-Port a pouzivatela prisposobte svojmu serveru; heslo zadate po vyzve. V PowerShell pouzite radsej import cez phpMyAdmin.
+Skript prida chybajuce stlpce a tabulku vypoziciek. Pri prvom vytvoreni vlozi tri zaznamy z PDF, ak existuje pouzivatel 1 a knihy 1, 2, 3; dve aktivne vypozicky odrata zo skladu. Pri dalsom spusteni nezdvoji zaznamy ani nenastavi sklad znova. Samotny subor migrations/011-vypozicky.sql je urceny na jednorazove spustenie.
 
-Ak uz mate databazu z predchadzajuceho cvicenia, neimportujte cely export druhykrat. Po vybere svojej databazy v phpMyAdmin spustite iba [migrations/010-pouzivatelia.sql](migrations/010-pouzivatelia.sql). Prida tabulku pouzivatelov bez zmeny existujucich knih. Pre prihlasenie uz musi existovat aspon jeden pouzivatel s bcrypt heslom. Pri prvom spusteni v novom prostredi pouzite kompletny export s pripravenymi testovacimi uctami.
+Migracia potrebuje CREATE/ALTER. Pri obmedzenom ucte mozno nastavit MIGRATION_DB_USER a MIGRATION_DB_PASSWORD. Aplikacii stacia SELECT/INSERT/UPDATE na autori a knihy, SELECT/INSERT/DELETE na pouzivatelia a SELECT/INSERT/UPDATE/DELETE na vypozicky.
 
-### 2. Konfiguracia
+## Pristup a ulozenie stavu
 
-Skopirujte `.env.example` do `.env`. V PowerShell:
+Podla cvicenia 10 su **zoznam, registracia a mazanie pouzivatelov verejne**, vratane GET /api/pouzivatelia bez prihlasenia. Predosle obmedzenie bolo odstranene, aby API zodpovedalo zadaniu. Toto je lokalna vyucbova aplikacia, nie verejna sprava osobnych uctov.
 
-```powershell
-Copy-Item .env.example .env
-```
+Host cita katalog aj prve styri SQL zostavy. Upravy knih, pozicanie, vratenie, mazanie vratenej historie a Moje vypozicky vyzaduju prihlasenie overene serverom. Katalog pred prihlasenim skryva tlacidla na zmeny. Samostatne roly ani pozvanky nie su sucastou tejto verzie.
 
-V Linux/macOS pouzite `cp .env.example .env`. Upravte hodnoty podla svojho databazoveho servera:
+Server nastavi user_id a podpisanu session cookie kniznica.sid: HttpOnly, SameSite=Lax, cesta /, platnost jedna hodina. user_id musi zodpovedat platnej serverovej session, podvrhnutie samotneho ID pristup neudeli. Odhlasenie zrusi obe cookies aj session. Session su v pamati procesu, po restarte sa treba prihlasit znova. NODE_ENV=production vyzaduje HTTPS.
 
-```dotenv
-DB_HOST=127.0.0.1
-DB_PORT=3306
-DB_USER=root
-DB_PASSWORD=
-DB_NAME=kniznica_db
-PORT=3000
-SESSION_SECRET=
-```
+prihlasenie.js ulozi verejny profil do sessionStorage.prihlasenyPouzivatel podla cvicenia 10. Server overuje skutocne prihlasenie cez cookies. localStorage obsahuje iba nastavenia:
 
-| Premenna | Vyznam |
+| Kluc | Hodnota |
 | --- | --- |
-| `DB_HOST` | Adresa databazoveho servera |
-| `DB_PORT` | Port MySQL/MariaDB, napr. 3306 alebo 3307 |
-| `DB_USER` | Vas databazovy pouzivatel |
-| `DB_PASSWORD` | Heslo databazoveho pouzivatela |
-| `DB_NAME` | Nazov importovanej databazy |
-| `PORT` | Port webovej aplikacie |
-| `SESSION_SECRET` | Sukromny nahodny kluc na podpis session cookie; pri prazdnej hodnote sa vygeneruje pri starte |
+| tema | dark alebo light |
+| poslednyFilter | JSON s hladat, zoradit, smer |
+| poslednyVystup | JSON s typ, nazovZostavy |
 
-Vzorka je pre lokalne vyvojove prostredie. Pri nastavenom hesle alebo inom porte hodnoty zmente. Aplikacii stacia opravnenia `SELECT`, `INSERT` a `UPDATE` na tabulky `autori` a `knihy`, plus `SELECT`, `INSERT` a `DELETE` na `pouzivatelia`. Pri pouziti obmedzeneho uctu doplnte prava na novu tabulku. Import vykonajte uctom s pravom vytvorit databazu a tabulky. `.env` je v `.gitignore` a patri iba na vas pocitac.
+## Databaza a export
 
-### 3. Instalacia a start
+Export obsahuje **11 autorov, 17 knih, 3 pouzivatelov a 3 vypozicky**. InnoDB a utf8mb4; knihy.autor_id odkazuje cudzim klucom na autori.id. Backend podporuje aj jednoduchu schemu z podkladov so stlpcami autor a rok.
 
-V korenovom priecinku repozitara:
+knihy ma navyse pocet_kusov INT NOT NULL DEFAULT 3 a kategoria VARCHAR(50) NOT NULL DEFAULT 'Beletria'. vypozicky obsahuje id, pouzivatel_id, kniha_id, datum_vypozicky, vratena a nullable poznamka VARCHAR(200).
 
-```sh
-npm ci
-npm start
-```
-
-Otvorte **http://127.0.0.1:3000/** alebo adresu vypisanu v terminali, ak ste zmenili `PORT`. Server pocuva na `127.0.0.1` a je urceny na lokalne cvicenie. Ukoncenie: `Ctrl+C`.
-
-Navigacia prepina katalog (`/knihy.html`), pouzivatelov (`/pouzivatelia.html`) a prihlasenie (`/prihlasenie.html`). V exporte su testovacie ucty `adam.kovac@example.com` a `nina.horvathova@example.com` s rovnakym skusobnym heslom **`tajne123`**, podla cvicenia na porovnanie bcrypt soli. Nepouzivajte ich na skutocne osobne udaje.
-
-### Pristup do katalogu
-
-Bez prihlasenia su dostupne knihy, vyhladavanie a zoradovanie. Tlacidla Pridat knihu, Zvysit ceny, Upravit a Zmenit cenu aj stlpec Akcia sa zobrazia az po prihlaseni. Host vidi odkaz **Pre upravu katalogu sa prihlaste.**
-
-Novy pristup vytvori existujuci prihlaseny pouzivatel na stranke Pouzivatelia: vyplni meno, e-mail a heslo a prihlasovacie udaje odovzda novemu pouzivatelovi. Verejna samoregistracia nie je dostupna. Tato jednoducha verzia nema e-mailove pozvanky ani oddelene roly; kazdy takto vytvoreny ucet moze spravovat katalog a pouzivatelov. Posledny ucet nie je mozne vymazat.
-
-Po overeni hesla server vytvori session. Cookie `kniznica.sid` je podpisana, `HttpOnly`, `SameSite=Lax` a plati dve hodiny. `sessionStorage` obsahuje len verejny profil; server ho nepouziva ako dokaz pristupu. GET `/api/prihlasenie` obnovuje aktualny stav pri nacitani stranky a navrate do karty. Pri odhlaseni sa serverova session zrusi, pri odstraneni uctu sa jeho dalsie poziadavky zamietnu.
-
-Session su v pamati jedneho lokalneho Node.js procesu; po restarte sa treba prihlasit znova. Aplikacia zostava urcena na lokalne cvicenie. Pri `NODE_ENV=production` sa cookie posiela iba cez HTTPS; verejne nasadenie by vyzadovalo aj trvale ulozisko session a nahradenie testovacich uctov. Kluc `SESSION_SECRET` patri iba do ignorovaneho `.env`.
-
-## Databaza
-
-```text
-autori                         knihy
-id (PK, AUTO_INCREMENT)  1 ── N autor_id (FK → autori.id)
-meno                           id (PK, AUTO_INCREMENT)
-krajina                        nazov
-                               rok_vydania
-                               cena DECIMAL(10,2)
-```
-
-Tabulky pouzivaju InnoDB a UTF-8 (`utf8mb4`). Zmena ID autora sa prenasa cez `ON UPDATE CASCADE`; odstranenie autora s knihami blokuje cudzi kluc. Pridanie noveho autora a jeho knihy prebieha v jednej transakcii. Backend rozpoznava aj jednoduchsiu schemu z cvicenia so stlpcami `autor` a `rok`; prilozeny export pouziva relacnu schemu vyssie.
-
-`pouzivatelia`: `id INT AUTO_INCREMENT PRIMARY KEY`, `meno VARCHAR(100)`, `email VARCHAR(150) UNIQUE`, `heslo_hash VARCHAR(255)` a `vytvoreny TIMESTAMP DEFAULT CURRENT_TIMESTAMP`. Nove hesla vytvara server cez `bcrypt.hash(heslo, 10)`, pri vstupe ich overuje `bcrypt.compare()`.
+Aktualny export pre cvicenie 11 je v **db-export/kniznica_db.sql**. V export-db/kniznica_db.sql je rovnaka kopia pre predchadzajuce zadanie. SQL obsahuje schemu, udaje a bcrypt hashe, nie prihlasovacie udaje databazoveho servera. Ceny sluzia na cvicenie.
 
 ## API
 
-| Metoda | Cesta | Telo JSON / vysledok |
-| --- | --- | --- |
-| `GET` | `/api/knihy` | Zoznam: `id`, `nazov`, `autor`, `rok`, `cena`; parametre `hladat`, `zoradit`, `smer` |
-| `POST` | `/api/knihy` | `{ "nazov": "Nova kniha", "autor": "Jan Novak", "rok": 2026, "cena": 12.50 }`; odpoved `201` a `{ "id": ... }` |
-| `PUT` | `/api/knihy/:id` | Uprava nazvu, autora, roku a pripadne ceny; odpoved `200` |
-| `PATCH` | `/api/knihy/:id/cena` | `{ "cena": 19.95 }`; zmena iba ceny jednej knihy, odpoved `200`, neexistujuce ID `404` |
-| `PATCH` | `/api/knihy/zvysenie-ceny` | `{ "percento": 10 }`; odpoved `{ "pocet": ... }` |
-| `GET` | `/api/pouzivatelia` | Zoznam obsahuje iba `id`, `meno`, `email` |
-| `POST` | `/api/pouzivatelia` | `{ "meno": "Jan Novak", "email": "jan@example.com", "heslo": "tajne123" }`; odpoved `201` |
-| `DELETE` | `/api/pouzivatelia/:id` | Odstrani pouzivatela podla ID; odpoved `200`, pri neexistujucom ID `404` |
-| `POST` | `/api/prihlasenie` | `{ "email": "jan@example.com", "heslo": "tajne123" }`; odpoved `{ "sprava": "...", "pouzivatel": { "id": 1, "meno": "...", "email": "..." } }` |
-| `GET` | `/api/prihlasenie` | Aktualny verejny profil `{ "pouzivatel": ... }`, pre hosta `{ "pouzivatel": null }` |
-| `POST` | `/api/odhlasenie` | Zrusi serverovu session a odstrani cookie |
+| Metoda a cesta | Vstup / vysledok |
+| --- | --- |
+| GET /api/knihy | Knihy; parametre hladat, zoradit, smer |
+| POST /api/knihy | {nazov, autor, rok, cena}; 201 |
+| PUT /api/knihy/:id | Uprava nazvu, autora, roku a volitelne ceny |
+| PATCH /api/knihy/:id/cena | {cena}; zmena len ceny |
+| PATCH /api/knihy/zvysenie-ceny | {percento}; pocet upravenych knih |
+| GET /api/pouzivatelia | Verejny zoznam bez hesiel a hashov |
+| POST /api/pouzivatelia | {meno, email, heslo}; registracia, 201 |
+| DELETE /api/pouzivatelia/:id | Mazanie pouzivatela, jeho historie a vratenie aktivnych knih do skladu |
+| POST /api/prihlasenie | {email, heslo}; cookie a verejny profil |
+| GET /api/me | 200 {prihlaseny:true,pouzivatel:{id,meno,email}}, host 401 {prihlaseny:false} |
+| GET /api/prihlasenie | Starsia kompatibilna cesta {pouzivatel:...}, host null |
+| POST /api/odhlasenie | Zrusi prihlasenie |
+| POST /api/vypozicky | {kniha_id}; vlastna vypozicka, 201; nedostupna kniha 400 |
+| PATCH /api/vypozicky/:id/vratit | Iba vlastna aktivna vypozicka; ina alebo uz vratena 404 |
+| DELETE /api/vypozicky/vratene | Zmaze iba vlastne vratene zaznamy a vrati pocet |
+| GET /api/vystupy/:typ | SQL zostava; neznamy typ 400 |
 
-GET `/api/knihy`, stav prihlasenia a prihlasovaci formular su verejne. Vsetky zapisy do knih a cely endpoint `/api/pouzivatelia` vyzaduju platnu session; host dostane `401`. Pri zapisoch z cudzieho weboveho povodu server vrati `403`.
+| Typ zostavy | Podmienky a poradie |
+| --- | --- |
+| lacne-dostupne | Sklad > 0 AND cena <= 15; cena ASC |
+| tolkien-herbert | (Tolkien OR Herbert) AND rok > 1950; rok ASC |
+| scifi-fantasy-obdobie | Kategoria IN (Sci-Fi, Fantasy), rok BETWEEN 1935 AND 1985; kategoria ASC, cena DESC |
+| rizikove-vypozicky | Nevratene AND (poznamka IS NOT NULL OR datum < 2026-11-20); datum ASC |
+| moje-vypozicky | JOIN knih a vlastnych vypoziciek; vratena ASC, datum DESC; host 401 |
 
-Priklad filtrovania: `/api/knihy?hladat=Danylo&zoradit=cena&smer=DESC`. Platne stlpce su `id`, `nazov`, `autor`, `rok`, `cena`; neplatny nazov pouzije `id`. Smer `DESC` radi zostupne, inak sa pouzije `ASC`. Vyhladavanie pouziva parametre `?`, stlpec sa vybera vyhradne z whitelistu. Nastavenia filtra a poradia zostanu aktivne po uprave knihy aj po zvyseni cien.
+Moje vypozicky zobrazuju aj vratenu historiu, podla SQL v PDF. SQL hodnoty su parametrizovane, ORDER BY je z whitelistu. Datum je retazec YYYY-MM-DD, cena DECIMAL je retazec alebo null. V zostavach sa null zobrazuje ako NULL.
 
-Registracia vyzaduje neprazdne meno, platny e-mail a heslo dlhe aspon 6 znakov, najviac 72 bajtov UTF-8 (limit bcrypt). E-maily sa orezu a prevedu na male pismena; duplicita vracia `409`. Nespravne heslo aj neexistujuci e-mail vracaju rovnaku odpoved `401`. Registracia a prihlasenie maju spolocny limit 60 pokusov za 15 minut z jednej IP; prekrocenie vracia `429` a `Retry-After`.
+Registracia vyzaduje meno, platny e-mail a heslo od 6 znakov do 72 bajtov UTF-8. Duplicita vracia 409, nespravne prihlasenie 401. Registracia a prihlasenie maju spolocny limit 60 pokusov za 15 minut z jednej IP. Zapisy vyzaduju JSON; neplatne udaje vracaju 400, chyba pripojenia 503. PATCH ceny zachova ostatne udaje, PUT bez ceny zachova povodnu cenu.
 
-Pri zapise poslite `Content-Type: application/json`. Rok musi byt cele cislo 1–9999, cena nezaporne cislo najviac s dvoma desatinnymi miestami. Vynechana cena pri `PUT` zachova aktualnu cenu, `null` cenu odstrani. Pri citani sa hodnota typu `DECIMAL` vracia ako retazec (napr. `"12.50"`), chybajuca cena ako `null`.
+## Overenie
 
-Zvysenie moze byt 0,01 az 100 %. Meni vsetky knihy s kladnou cenou, aj ked je zoznam filtrovany. Nulove a chybajuce ceny zachova.
-
-Neplatne udaje vracaju `400`, neexistujuca kniha alebo cesta `404`, nejednoznacny autor alebo prekrocenie rozsahu ceny `409` a nedostupna databaza `503`. SQL hodnoty sa odovzdavaju cez parametre `?`; texty knih sa v prehliadaci vkladaju cez `textContent`.
-
-## Rychla kontrola
-
-1. Otvorte katalog a skontrolujte 17 importovanych knih.
-2. Vyhladajte knihu a vyhladavanie vymazte.
-3. Prihlaste sa testovacim uctom. Pridajte knihu, obnovte stranku a overte, ze zostala ulozena.
-4. Kliknite na **Upravit**, zmente nazov, autora alebo rok a ulozte cez `PUT`. Tlacidlo **Zmenit cenu** otvori samostatny formular `#cena` a ulozi cenu cez `PATCH`; filter aj poradie zostanu zachovane.
-5. Potvrdte zvysenie cien a overte cenu aj po obnoveni stranky. Tato akcia realne meni databazu.
-6. Otvorte `/neexistuje`: zobrazi sa vlastna stranka s HTTP stavom `404` a odkazom spat.
-
-## Integracne testy
-
-Testy potrebuju dostupny MySQL/MariaDB server a ucet s pravom vytvorit a odstranit **docasne testovacie databazy**. Predvolene pouzivaju `127.0.0.1:3307`, pouzivatela `root` bez hesla. Nastavenia mozno zmenit premennymi `TEST_DB_HOST`, `TEST_DB_PORT`, `TEST_DB_USER`, `TEST_DB_PASSWORD`.
-
-```powershell
-$env:TEST_DB_PORT = '3306'
+```sh
 npm test
 ```
 
-Pri nasom porte 3307 staci `npm test`. Testy overuju obe schemy knih, SQL filtre, registraciu, rozdielne soli, subeznu duplicitu e-mailu, bezpecne odpovede, prihlasovanie, mazanie, chyby databazy a obmedzenie pokusov. Pouzivaju databazy s predponou `dbs_test_10_`; databazu `kniznica_db` nemenia.
+Testy potrebuju databazovy ucet s pravom vytvorit a odstranit docasne databazy. Predvolene 127.0.0.1:3307, root bez hesla. Nastavenia: TEST_DB_HOST, TEST_DB_PORT, TEST_DB_USER, TEST_DB_PASSWORD. Pouzivaju iba databazy dbs_test_10_* a dbs_test_11_*.
 
-## Dalsie zmeny cez Git
+Dna 30. 11. 2026 preslo **45 testov** pre obe schemy: cvicenie 10, cookies, vsetky zostavy a hranicne podmienky SQL, subezne pozicanie posledneho kusu, dvojite vratenie, vlastnictvo a rollback pri chybe zapisu. V Chrome sa overila registracia a DELETE z formulara, sessionStorage, vsetky zostavy, pozicanie/vratenie/historia, obnova nastaveni, chyby API a rozlozenie pri sirkach 320, 375, 768 a 1280 px.
 
-```sh
-git status
-git add server.js public README.md
-git commit -m "Update book catalog"
-git push
-```
-
-Po zmene databazy vytvorte novy export do `export-db/kniznica_db.sql` a pridajte ho do dalsieho commitu. Pred odoslanim skontrolujte `git diff --staged`. Hesla, `.env` a `node_modules` do repozitara nepatria.
+Podrobnosti: [cvicenie 10](docs/cvicenie10.md), [cvicenie 11](docs/cvicenie11.md). Rozhranie je v public/, API v server.js, migracia v scripts/migrate11.js a migrations/011-vypozicky.sql. Pri zmene udajov obnovte obe kopie SQL exportu. .env a node_modules do Gitu nepatria.
