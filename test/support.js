@@ -20,7 +20,7 @@ async function startServer(database, overrides = {}) {
     await new Promise(resolve => listener.close(resolve));
     const server = spawn(process.execPath, ['server.js'], {
         cwd: path.join(__dirname, '..'),
-        env: { ...process.env, NODE_ENV: 'test', DB_HOST: config.host, DB_PORT: String(config.port),
+        env: { ...process.env, NODE_ENV: 'test', HOST: '127.0.0.1', CORS_ORIGIN: `http://localhost:${port}`, TRUST_PROXY: '', DB_HOST: config.host, DB_PORT: String(config.port),
             DB_USER: config.user, DB_PASSWORD: config.password, DB_NAME: database, PORT: String(port), ...overrides },
         stdio: 'ignore', windowsHide: true,
     });

@@ -6,13 +6,15 @@
     "node": ">=24"
   },
   "scripts": {
-    "start": "node --env-file-if-exists=.env server.js",
+    "start": "node server.js",
     "test": "node --test --test-concurrency=1 test/*.test.js",
-    "migrate:11": "node --env-file-if-exists=.env scripts/migrate11.js"
+    "migrate:11": "node scripts/migrate11.js"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
     "cookie-parser": "^1.4.7",
+    "cors": "^2.8.6",
+    "dotenv": "^18.0.10",
     "express": "^5.3.0",
     "express-rate-limit": "^8.7.5",
     "express-session": "^1.19.0",

@@ -1,3 +1,5 @@
+require('dotenv').config({ quiet: true });
+
 const express = require('express');
 const mysql = require('mysql2/promise');
 const path = require('node:path');
@@ -6,8 +8,20 @@ const { rateLimit } = require('express-rate-limit');
 const session = require('express-session');
 const { randomBytes } = require('node:crypto');
 const cookieParser = require('cookie-parser');
+const cors = require('cors');
+
+const port = Number(process.env.PORT || 3000);
+const host = process.env.HOST || '127.0.0.1';
+const nodeEnv = process.env.NODE_ENV || 'development';
+const corsOrigin = (process.env.CORS_ORIGIN || `http://localhost:${port}`).trim().replace(/\/+$/, '');
+const clientUrl = new URL(corsOrigin);
+if (!['http:', 'https:'].includes(clientUrl.protocol) || clientUrl.origin !== corsOrigin) {
+    throw new Error('CORS_ORIGIN musi byt HTTP(S) povod bez cesty, parametrov a prihlasovacich udajov.');
+}
 
 const app = express();
+app.set('env', nodeEnv);
+app.set('trust proxy', process.env.TRUST_PROXY || false);
 const db = mysql.createPool({
     host: process.env.DB_HOST || '127.0.0.1',
     port: Number(process.env.DB_PORT || 3306),
@@ -25,6 +39,19 @@ app.use((req, res, next) => {
     res.set('X-Content-Type-Options', 'nosniff');
     next();
 });
+app.use((req, res, next) => {
+    const origin = req.get('origin');
+    if (origin && origin !== corsOrigin && origin !== `${req.protocol}://${req.get('host')}`) {
+        return res.status(403).json({ sprava: 'Tento povod nie je povoleny.' });
+    }
+    next();
+});
+app.use(cors({
+    origin: corsOrigin,
+    credentials: true,
+    methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type'],
+}));
 app.use(express.json({ limit: '16kb' }));
 app.use(cookieParser());
 app.use(session({
@@ -32,15 +59,22 @@ app.use(session({
     secret: process.env.SESSION_SECRET || randomBytes(32).toString('hex'),
     resave: false,
     saveUninitialized: false,
-    cookie: { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', maxAge: 3600000 },
+    cookie: { httpOnly: true, sameSite: 'lax', secure: nodeEnv === 'production', maxAge: 3600000 },
 }));
 app.use('/api', (req, res, next) => {
     res.set('Cache-Control', 'no-store');
-    const origin = req.get('origin');
-    if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method) && origin && origin !== `${req.protocol}://${req.get('host')}`) {
-        return res.status(403).json({ sprava: 'Poziadavka musi pochadzat z tejto aplikacie.' });
-    }
     next();
+});
+
+app.get('/health', async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    try {
+        await db.query({ sql: 'SELECT 1', timeout: 5000 });
+        res.json({ status: 'ok', database: 'ok' });
+    } catch (error) {
+        console.error('Healthcheck:', error.code || error.name);
+        res.status(503).json({ status: 'error', database: 'unavailable' });
+    }
 });
 
 async function currentUser(req) {
@@ -325,7 +359,7 @@ app.post('/api/prihlasenie', credentialLimit, async (req, res, next) => {
             if (error) return next(error);
             res.cookie('user_id', user.id, {
                 httpOnly: true, sameSite: 'lax', maxAge: 3600000, path: '/',
-                secure: process.env.NODE_ENV === 'production',
+                secure: nodeEnv === 'production',
             });
             res.json({
                 sprava: 'Prihlasenie uspesne.',
@@ -458,7 +492,6 @@ app.use((error, req, res, next) => {
     fail(500, 'Operaciu sa nepodarilo dokoncit.');
 });
 
-const port = Number(process.env.PORT || 3000);
-app.listen(port, '127.0.0.1', () => {
-    console.log(`Katalog knih: http://127.0.0.1:${port}/knihy.html`);
+app.listen(port, host, () => {
+    console.log(`Katalog knih (${nodeEnv}): http://${host}:${port}/knihy.html`);
 });

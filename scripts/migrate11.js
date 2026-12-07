@@ -1,3 +1,5 @@
+require('dotenv').config({ quiet: true });
+
 const fs = require('node:fs');
 const path = require('node:path');
 const mysql = require('mysql2/promise');
