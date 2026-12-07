@@ -1,6 +1,6 @@
 # Kniznica — katalog knih
 
-Projekt z cviceni predmetu Databazy a internet, vratane cviceni 10 a 11. Autor: **Danylo Andreiev**.
+Projekt z cviceni predmetu Databazy a internet, vratane cviceni 10, 11 a 12. Autor: **Danylo Andreiev**.
 
 HTML, CSS a JavaScript v prehliadaci, Node.js + Express na serveri, MySQL/MariaDB ako databaza.
 
@@ -15,6 +15,7 @@ HTML, CSS a JavaScript v prehliadaci, Node.js + Express na serveri, MySQL/MariaD
 - Pozicanie dostupnej knihy, vratenie vlastnej aktivnej vypozicky a mazanie vlastnej vratenej historie. Sklad a vypozicka sa menia v jednej transakcii.
 - Pat SQL zostav na stranke Vystupy (SQL): dynamicke stlpce, pocet zaznamov a obnova poslednej zostavy.
 - Svetly a tmavy rezim, mobilne rozlozenie, hlasenia chyb a vlastna stranka 404.
+- Konfiguracia cez dotenv, CORS pre nastaveny povod s credentials a GET /health na kontrolu spojenia s databazou.
 
 ## Spustenie
 
@@ -28,16 +29,20 @@ Potrebujete Node.js 24 alebo novsi, npm a MySQL/MariaDB. XAMPP poskytuje databaz
    ```
 
    ```dotenv
+   NODE_ENV=development
+   HOST=127.0.0.1
+   PORT=3000
+   CORS_ORIGIN=http://localhost:3000
    DB_HOST=127.0.0.1
    DB_PORT=3306
    DB_USER=root
    DB_PASSWORD=
    DB_NAME=kniznica_db
-   PORT=3000
    SESSION_SECRET=
+   TRUST_PROXY=
    ```
 
-   Port prisposobte databaze, napr. 3306 alebo 3307. SESSION_SECRET je sukromny kluc podpisu session; prazdna hodnota znamena nahodny kluc pri starte. .env sa neodosiela do Gitu.
+   Port prisposobte databaze, napr. 3306 alebo 3307. CORS_ORIGIN je adresa klienta bez koncovej lomky. SESSION_SECRET je sukromny kluc podpisu session; prazdna hodnota znamena nahodny kluc pri starte. .env sa neodosiela do Gitu. dotenv nacita subor aj pri priamom spusteni node server.js; nastavene systemove premenne maju prednost.
 3. V koreni repozitara spustite:
 
    ```sh
@@ -48,6 +53,16 @@ Potrebujete Node.js 24 alebo novsi, npm a MySQL/MariaDB. XAMPP poskytuje databaz
 4. Otvorte http://127.0.0.1:3000/ alebo adresu vypisanu pri inom PORT. Ukoncenie cez Ctrl+C.
 
 Testovacie ucty z cvicenia: adam.kovac@example.com a nina.horvathova@example.com, heslo **tajne123**. Rovnaka hodnota sluzi na porovnanie roznych bcrypt soli. Na stranke Pouzivatelia sa da vytvorit aj vlastny ucet.
+
+### Kontrola pred nasadenim (cvicenie 12)
+
+GET **/health** vykona SELECT 1. Pri dostupnej databaze vrati 200 a `{"status":"ok","database":"ok"}`, pri nedostupnej 503 a `{"status":"error","database":"unavailable"}`. Odpoved sa necachuje a neobsahuje konfiguraciu, hesla ani SQL chyby.
+
+CORS povoluje CORS_ORIGIN a credentials, vratane preflight OPTIONS pre POST/PUT/PATCH/DELETE. Poziadavky z vlastneho povodu aplikacie a klienti bez hlavicky Origin ostavaju funkcne. Cudzi nepozvany povod dostane 403 pred vykonanim zapisu. CORS nenahradza prihlasenie.
+
+Pre produkcny rezim nastavte NODE_ENV=production, vlastny SESSION_SECRET a CORS_ORIGIN na skutocnu HTTPS adresu klienta. HOST mozno zmenit na 0.0.0.0, ak ma byt Node dostupny mimo pocitaca. Ak HTTPS ukoncuje lokalny reverzny proxy server, nastavte TRUST_PROXY=loopback; pri inom proxy uvedte jeho konkretnu doveryhodnu IP adresu alebo rozsah. Prazdna hodnota proxy hlavickam neveri. Produkcne cookies maju Secure, preto prihlasenie overujte cez HTTPS, nie cez obycajne HTTP.
+
+Toto cvicenie pripravuje konfiguraciu a kontrolu aplikacie; nenastavuje verejny hosting. Pred skutocnou prevadzkou by bolo potrebne aj trvale ulozisko session namiesto pamate procesu a obmedzenie verejnej spravy pouzivatelov, ktoru pozaduje cvicenie 10. Postup a vykonane kontroly su v [cvicenie 12](docs/cvicenie12.md).
 
 ### Aktualizacia existujucej databazy
 
@@ -99,6 +114,7 @@ Aktualny export pre cvicenie 11 je v **db-export/kniznica_db.sql**. V export-db/
 | DELETE /api/pouzivatelia/:id | Mazanie pouzivatela, jeho historie a vratenie aktivnych knih do skladu |
 | POST /api/prihlasenie | {email, heslo}; cookie a verejny profil |
 | GET /api/me | 200 {prihlaseny:true,pouzivatel:{id,meno,email}}, host 401 {prihlaseny:false} |
+| GET /health | 200 pri spojeni s databazou, 503 pri nedostupnej databaze |
 | GET /api/prihlasenie | Starsia kompatibilna cesta {pouzivatel:...}, host null |
 | POST /api/odhlasenie | Zrusi prihlasenie |
 | POST /api/vypozicky | {kniha_id}; vlastna vypozicka, 201; nedostupna kniha 400 |
@@ -124,8 +140,10 @@ Registracia vyzaduje meno, platny e-mail a heslo od 6 znakov do 72 bajtov UTF-8.
 npm test
 ```
 
-Testy potrebuju databazovy ucet s pravom vytvorit a odstranit docasne databazy. Predvolene 127.0.0.1:3307, root bez hesla. Nastavenia: TEST_DB_HOST, TEST_DB_PORT, TEST_DB_USER, TEST_DB_PASSWORD. Pouzivaju iba databazy dbs_test_10_* a dbs_test_11_*.
+Testy potrebuju databazovy ucet s pravom vytvorit a odstranit docasne databazy. Predvolene 127.0.0.1:3307, root bez hesla. Nastavenia: TEST_DB_HOST, TEST_DB_PORT, TEST_DB_USER, TEST_DB_PASSWORD. Pouzivaju docasne databazy dbs_test_10_*, dbs_test_11_* a dbs_test_12_*.
 
 Dna 30. 11. 2026 preslo **45 testov** pre obe schemy: cvicenie 10, cookies, vsetky zostavy a hranicne podmienky SQL, subezne pozicanie posledneho kusu, dvojite vratenie, vlastnictvo a rollback pri chybe zapisu. V Chrome sa overila registracia a DELETE z formulara, sessionStorage, vsetky zostavy, pozicanie/vratenie/historia, obnova nastaveni, chyby API a rozlozenie pri sirkach 320, 375, 768 a 1280 px.
 
-Podrobnosti: [cvicenie 10](docs/cvicenie10.md), [cvicenie 11](docs/cvicenie11.md). Rozhranie je v public/, API v server.js, migracia v scripts/migrate11.js a migrations/011-vypozicky.sql. Pri zmene udajov obnovte obe kopie SQL exportu. .env a node_modules do Gitu nepatria.
+Cvicenie 12 pridava testy healthchecku, povoleneho aj zamietnuteho CORS, credentials a preflightu, produkcnych cookies a chyb, nacitania .env bez specialnych prepinacov Node.js a cistoty Git historie. Dna 7. 12. 2026 preslo vsetkych **55 testov** cviceni 10-12 a kontrola funkcnosti v Chrome cez lokalny HTTPS proxy pri NODE_ENV=production.
+
+Podrobnosti: [cvicenie 10](docs/cvicenie10.md), [cvicenie 11](docs/cvicenie11.md), [cvicenie 12](docs/cvicenie12.md). Rozhranie je v public/, API v server.js, migracia v scripts/migrate11.js a migrations/011-vypozicky.sql. Pri zmene udajov obnovte obe kopie SQL exportu. .env a node_modules do Gitu nepatria.
